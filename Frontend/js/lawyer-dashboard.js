@@ -823,18 +823,45 @@ if (verificationForm) {
                 }
             );
 
-            lawyerVerification = {
-                ...lawyerVerification,
-                fullName,
-                barNumber,
-                practisingCertificateNumber,
-                practiceArea,
-                yearsOfExperience,
-                qualification,
-                institution,
-                notes,
-                status: result.status || "pending"
-            };
+            // Fetch the latest verification status from the backend.
+            const latestVerification = await applicationApi(
+                "get-lawyer-verification",
+                {},
+                "GET"
+            );
+
+            if (latestVerification.exists && latestVerification.verification) {
+                lawyerVerification = latestVerification.verification;
+            } else {
+                lawyerVerification = {
+                    ...lawyerVerification,
+                    fullName,
+                    barNumber,
+                    practisingCertificateNumber,
+                    practiceArea,
+                    yearsOfExperience,
+                    qualification,
+                    institution,
+                    notes,
+                    status: result.status || "pending"
+                };
+            }
+
+            verificationDocuments = Array.isArray(lawyerVerification.documents)
+                ? lawyerVerification.documents
+                : verificationDocuments;
+
+            renderVerificationDocuments();
+
+            renderVerificationStatus(
+                lawyerVerification.status,
+                lawyerVerification.rejectionReason || ""
+            );
+
+            showMessage(
+                "Your verification application has been submitted successfully.",
+                "success"
+            );
 
             renderVerificationStatus(
                 lawyerVerification.status,
