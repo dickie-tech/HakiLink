@@ -2270,3 +2270,52 @@ button:disabled {
     }
 
 }
+/* ============================================
+   VERIFICATION SIDEBAR BADGE
+============================================ */
+
+.verification-nav-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 55px;
+    padding: 4px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: all 0.25s ease;
+}
+
+/* Draft */
+.verification-nav-status.draft {
+    background: #e9edf2;
+    color: #66788a;
+}
+
+/* Pending */
+.verification-nav-status.pending {
+    background: rgba(217, 169, 40, 0.15);
+    color: #b18413;
+    border: 1px solid rgba(217, 169, 40, 0.35);
+}
+
+/* Verified */
+.verification-nav-status.verified {
+    background: #e2f4e9;
+    color: #21834b;
+}
+
+/* Rejected */
+.verification-nav-status.rejected {
+    background: #fde8e7;
+    color: #c0392b;
+}
+
+/* Withdrawn */
+.verification-nav-status.withdrawn {
+    background: #edf0f3;
+    color: #66788a;
+}
