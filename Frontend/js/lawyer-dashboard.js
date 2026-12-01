@@ -26,6 +26,7 @@ import {
     onSnapshot,
     increment
 } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 
@@ -34,7 +35,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // ============================================
 
 const SUPABASE_URL = "https://uwzuzdvidkllbsolmhdv.supabase.co";
-
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_2Or4n0jwCAlrNpSVSDAi2Q_4rn2fe5Y";
 
 const supabase = createClient(
@@ -53,19 +53,26 @@ const STORAGE_BUCKET = "lawyer-qualification-documents";
 
 let currentUser = null;
 let currentProfile = null;
+
 let requests = [];
 let appointments = [];
 let conversations = [];
 let selectedConversationId = null;
 let conversationLoadToken = 0;
+
 let unsubscribeConversations = null;
+let unsubscribeNotifications = null;
+
+let lawyerNotifications = [];
+let publicFirms = [];
+let firmApplications = [];
 
 
 // ============================================
 // ELEMENTS
 // ============================================
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
 const pageMessage = $("pageMessage");
 const logoutButton = $("logoutButton");
@@ -74,37 +81,7 @@ const sidebar = $("sidebar");
 
 const profileForm = $("profileForm");
 const messageForm = $("messageForm");
-// ============================================
-// FLEXIBLE MESSAGE INPUT
-// ============================================
-
 const messageInput = $("messageInput");
-
-function resizeMessageInput() {
-    if (!messageInput) return;
-
-    messageInput.style.height = "auto";
-
-    messageInput.style.height =
-        `${Math.min(messageInput.scrollHeight, 140)}px`;
-}
-
-messageInput?.addEventListener("input", resizeMessageInput);
-
-messageInput?.addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.shiftKey) {
-        event.preventDefault();
-
-        messageForm?.requestSubmit();
-    }
-});
-
-// ============================================
-// LAWYER NOTIFICATIONS
-// ============================================
-
-let unsubscribeNotifications = null;
-let lawyerNotifications = [];
 
 const notificationButton = $("notificationButton");
 const notificationDropdown = $("notificationDropdown");
@@ -115,7 +92,7 @@ const markAllReadButton = $("markAllReadButton");
 
 
 // ============================================
-// MESSAGES
+// GENERAL MESSAGE FUNCTIONS
 // ============================================
 
 function showMessage(message, type = "info") {
@@ -139,94 +116,23 @@ function clearMessage() {
     pageMessage.className = "page-message";
 }
 
-// ============================================
-// SECURE APPLICATION API HELPERS
-// ============================================
 
-async function applicationApi(endpoint, body) {
-    if (!currentUser) {
-        throw new Error("Please log in again.");
-    }
-
-    const token = await currentUser.getIdToken();
-
-    const response = await fetch(`/api/${endpoint}`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
-        },
-        body: JSON.stringify(body)
-    });
-
-    const result = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-        throw new Error(
-            result.error || result.message || "The request could not be completed."
-        );
-    }
-
-    return result;
-}
-
-
-function formatFileSize(bytes) {
-    if (bytes < 1024) return `${bytes} B`;
-
-    if (bytes < 1024 * 1024) {
-        return `${(bytes / 1024).toFixed(1)} KB`;
-    }
-
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-
-function validateApplicationFile(file, documentType) {
-    const allowedTypes = [
-        "application/pdf",
-        "image/jpeg",
-        "image/png"
-    ];
-
-    if (!file) {
-        throw new Error("Please select a document.");
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-        throw new Error(`${file.name} exceeds the 5 MB limit.`);
-    }
-
-    if (!allowedTypes.includes(file.type)) {
-        throw new Error("Only PDF, JPG and PNG documents are accepted.");
-    }
-
-    if (documentType === "cv" && file.type !== "application/pdf") {
-        throw new Error("Your CV must be uploaded as a PDF.");
-    }
-}
-
-
-function getApplicationId(result) {
-    const id = result.applicationId || result.draftId;
-
-    if (!id) {
-        throw new Error("The server did not return an application draft ID.");
-    }
-
-    return id;
-}
 // ============================================
 // SAFE DOM HELPERS
 // ============================================
 
-function element(tag, className, text) {
+function element(tag, className = "", text) {
     const node = document.createElement(tag);
 
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
 
     return node;
+}
+
+function setText(id, value) {
+    const node = $(id);
+    if (node) node.textContent = value ?? "";
 }
 
 function getInitials(name) {
@@ -239,8 +145,39 @@ function getInitials(name) {
     }
 
     return (
-        words[0][0] + words[words.length - 1][0]
+        words[0][0] +
+        words[words.length - 1][0]
     ).toUpperCase();
+}
+
+function setAvatar(id, name) {
+    setText(id, getInitials(name));
+}
+
+function normaliseStatus(value) {
+    return String(value || "pending").toLowerCase();
+}
+
+function makeStatus(status) {
+    const value = normaliseStatus(status);
+    return element("span", `status-pill ${value}`, value);
+}
+
+function showEmpty(container, message) {
+    if (!container) return;
+
+    container.replaceChildren(
+        element("p", "empty-state", message)
+    );
+}
+
+function toMillis(value) {
+    if (value?.toMillis) return value.toMillis();
+    if (value?.seconds) return value.seconds * 1000;
+
+    const result = new Date(value || 0).getTime();
+
+    return Number.isNaN(result) ? 0 : result;
 }
 
 function formatDate(value) {
@@ -273,284 +210,691 @@ function formatDate(value) {
     });
 }
 
-function normaliseStatus(value) {
-    return String(value || "pending").toLowerCase();
+
+// ============================================
+// SECURE APPLICATION API HELPERS
+// ============================================
+
+
+async function applicationApi(endpoint, body = {}, method = "POST") {
+    if (!currentUser) {
+        throw new Error("Please log in again.");
+    }
+
+    const token = await currentUser.getIdToken();
+
+    const options = {
+        method,
+        headers: {
+            Authorization: `Bearer ${token}`
+        }
+    };
+
+    if (method !== "GET") {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(`/api/${endpoint}`, options);
+
+    const responseText = await response.text();
+
+    let result = {};
+
+    try {
+        result = responseText ? JSON.parse(responseText) : {};
+    } catch {
+        result = { raw: responseText };
+    }
+
+    if (!response.ok) {
+        console.error("Verification API Error:", {
+            endpoint,
+            status: response.status,
+            response: result
+        });
+
+        throw new Error(
+            result.error ||
+            result.message ||
+            `Request failed with status ${response.status}`
+        );
+    }
+
+    return result;
 }
 
-function setText(id, value) {
-    const node = $(id);
-    if (node) node.textContent = value ?? "";
+
+function formatFileSize(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+
+    if (bytes < 1024 * 1024) {
+        return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function setAvatar(id, name) {
-    setText(id, getInitials(name));
+function validateApplicationFile(file, documentType) {
+    const allowedTypes = [
+        "application/pdf",
+        "image/jpeg",
+        "image/png"
+    ];
+
+    if (!file) {
+        throw new Error("Please select a document.");
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+        throw new Error(`${file.name} exceeds the 5 MB limit.`);
+    }
+
+    if (!allowedTypes.includes(file.type)) {
+        throw new Error("Only PDF, JPG and PNG documents are accepted.");
+    }
+
+    if (documentType === "cv" && file.type !== "application/pdf") {
+        throw new Error("Your CV must be uploaded as a PDF.");
+    }
 }
 
-function makeStatus(status) {
-    const value = normaliseStatus(status);
-    return element("span", `status-pill ${value}`, value);
+function getApplicationId(result) {
+    const id = result.applicationId || result.draftId;
+
+    if (!id) {
+        throw new Error("The server did not return an application draft ID.");
+    }
+
+    return id;
 }
 
-function showEmpty(container, message) {
-    if (!container) return;
+/* ============================================
+   HAKILINK LAWYER VERIFICATION MODULE
+============================================ */
 
-    container.replaceChildren(
-        element("p", "empty-state", message)
-    );
-}
+let lawyerVerification = null;
+let verificationDocuments = [];
+let verificationLoading = false;
 
+const VERIFICATION_DOCUMENT_TYPES = {
+    admission_certificate: "Advocate Admission Certificate",
+    practising_certificate: "Current Practising Certificate",
+    academic_certificate: "Academic Certificate",
+    transcript: "Academic Transcript",
+    professional_certificate: "Professional Certificate",
+    reference: "Reference Document"
+};
 
 
 // ============================================
-// LAWYER NOTIFICATION FUNCTIONS
+// VERIFICATION STATUS
 // ============================================
 
-function escapeNotificationText(value = "") {
-    return String(value).replace(/[&<>"']/g, character => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-    })[character]);
+function getVerificationStatus() {
+    return lawyerVerification?.status || "draft";
 }
 
 
-// Format notification timestamp
-function formatNotificationDate(timestamp) {
-    if (!timestamp) return "Just now";
+function verificationStatusLabel(status) {
+    const labels = {
+        draft: "Not Submitted",
+        pending: "Under Review",
+        verified: "Verified",
+        rejected: "Rejected",
+        withdrawn: "Withdrawn"
+    };
 
-    const date = timestamp.toDate
-        ? timestamp.toDate()
-        : new Date(timestamp);
+    return labels[status] || "Not Submitted";
+}
 
-    if (Number.isNaN(date.getTime())) return "Just now";
 
-    return date.toLocaleString("en-KE", {
-        dateStyle: "medium",
-        timeStyle: "short"
+function renderVerificationStatus(status, rejectionReason = "") {
+    const statusElement = document.getElementById("verificationStatus");
+    const messageElement = document.getElementById("verificationStatusMessage");
+    const navStatusElement = document.getElementById("verificationNavStatus");
+
+    const form = document.getElementById("verificationForm");
+    const submitButton = document.getElementById("submitVerificationButton");
+
+    if (statusElement) {
+        statusElement.textContent = verificationStatusLabel(status);
+        statusElement.className = `verification-status ${status}`;
+    }
+
+    if (navStatusElement) {
+        navStatusElement.textContent = verificationStatusLabel(status);
+        navStatusElement.className = `verification-nav-status ${status}`;
+    }
+
+    if (messageElement) {
+        const messages = {
+            draft: "Complete your details and upload the required documents before submitting your verification application.",
+            pending: "Your verification application has been submitted and is awaiting administrator review.",
+            verified: "Congratulations! Your professional details have been verified.",
+            rejected: rejectionReason
+                ? `Your application was rejected. Reason: ${rejectionReason}`
+                : "Your application was rejected. Please review the administrator's feedback before resubmitting.",
+            withdrawn: "Your previous verification application was withdrawn."
+        };
+
+        messageElement.textContent = messages[status] || messages.draft;
+    }
+
+    const locked = status === "pending" || status === "verified";
+
+    if (form) {
+        form.querySelectorAll("input, select, textarea, button").forEach(control => {
+            control.disabled = locked;
+        });
+    }
+
+    if (submitButton) {
+        const buttonLabels = {
+            draft: "Submit for Verification",
+            pending: "Under Review",
+            verified: "Verified",
+            rejected: "Resubmit for Verification",
+            withdrawn: "Submit for Verification"
+        };
+
+        submitButton.textContent = buttonLabels[status] || "Submit for Verification";
+    }
+}
+
+
+// ============================================
+// POPULATE VERIFICATION FORM
+// ============================================
+
+function fillVerificationForm(data = {}) {
+    const fields = {
+        verificationFullName: data.fullName || "",
+        verificationBarNumber: data.barNumber || "",
+        practisingCertificateNumber: data.practisingCertificateNumber || "",
+        verificationPracticeArea: data.practiceArea || "",
+        yearsOfExperience: data.yearsOfExperience ?? "",
+        qualification: data.qualification || "",
+        institution: data.institution || "",
+        verificationNotes: data.notes || ""
+    };
+
+    Object.entries(fields).forEach(([id, value]) => {
+        const input = document.getElementById(id);
+
+        if (input) {
+            input.value = value;
+        }
     });
 }
 
 
-// Listen for notifications belonging to the logged-in lawyer
-function listenForLawyerNotifications(user) {
+// ============================================
+// DISPLAY UPLOADED DOCUMENTS
+// ============================================
 
-    if (unsubscribeNotifications) {
-        unsubscribeNotifications();
-    }
+function renderVerificationDocuments() {
+    const container = document.getElementById("verificationUploadedDocuments");
 
-    const notificationsQuery = query(
-        collection(db, "notifications"),
-        where("recipientId", "==", user.uid)
-    );
+    if (!container) return;
 
-    unsubscribeNotifications = onSnapshot(
-        notificationsQuery,
+    container.innerHTML = "";
 
-        snapshot => {
-            lawyerNotifications = snapshot.docs.map(item => ({
-                id: item.id,
-                ...item.data()
-            }));
-
-            lawyerNotifications.sort((a, b) => {
-                return toMillis(b.createdAt) - toMillis(a.createdAt);
-            });
-
-            renderLawyerNotifications();
-        },
-
-        error => {
-            console.error(
-                "Lawyer notification listener failed:",
-                error
-            );
-        }
-    );
-}
-
-
-// Display notifications and unread count
-function renderLawyerNotifications() {
-
-    if (!notificationList || !notificationCount) return;
-
-    const unreadCount = lawyerNotifications.filter(
-        item => item.isRead === false
-    ).length;
-
-    notificationCount.textContent =
-        unreadCount > 99 ? "99+" : unreadCount;
-
-    notificationCount.hidden = unreadCount === 0;
-
-    if (notificationSubtitle) {
-        notificationSubtitle.textContent =
-            unreadCount === 0
-                ? "You're all caught up."
-                : `You have ${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}.`;
-    }
-
-    if (lawyerNotifications.length === 0) {
-        notificationList.innerHTML = `
-            <div class="notification-empty">
-                <p>No notifications yet.</p>
-            </div>
-        `;
+    if (!verificationDocuments.length) {
+        showEmpty(container, "No verification documents uploaded yet.");
         return;
     }
 
-    notificationList.innerHTML = lawyerNotifications.map(item => `
-        <div
-            class="notification-item ${item.isRead ? "" : "unread"}"
-            data-notification-id="${escapeNotificationText(item.id)}"
-            role="button"
-            tabindex="0"
-        >
-            <div class="notification-item-content">
-                <h4>${escapeNotificationText(item.title || "Notification")}</h4>
+    verificationDocuments.forEach(documentData => {
+        const item = document.createElement("div");
+        item.className = "verification-document-item";
 
-                <p>${escapeNotificationText(item.message || "")}</p>
+        const name = document.createElement("strong");
+        name.textContent = documentData.fileName || "Uploaded document";
 
-                <small>
-                    ${escapeNotificationText(formatNotificationDate(item.createdAt))}
-                </small>
-            </div>
-        </div>
-    `).join("");
+        const category = document.createElement("span");
+        category.textContent =
+            VERIFICATION_DOCUMENT_TYPES[documentData.documentType] ||
+            documentData.documentType ||
+            "Supporting document";
+
+        const size = document.createElement("small");
+        size.textContent = documentData.fileSize
+            ? formatFileSize(documentData.fileSize)
+            : "";
+
+        item.append(name, category, size);
+        container.appendChild(item);
+    });
 }
 
 
-// Mark an individual notification as read
-async function markLawyerNotificationAsRead(notificationId) {
+// ============================================
+// LOAD LAWYER VERIFICATION
+// ============================================
 
-    const notification = lawyerNotifications.find(
-        item => item.id === notificationId
-    );
+async function loadLawyerVerification() {
+    if (!currentUser || verificationLoading) return;
 
-    if (!notification || notification.isRead) return;
+    verificationLoading = true;
 
     try {
-        await updateDoc(
-            doc(db, "notifications", notificationId),
-            { isRead: true }
+        const result = await applicationApi(
+            "get-lawyer-verification",
+            {},
+            "GET"
+        );
+
+        if (result.exists && result.verification) {
+            lawyerVerification = result.verification;
+        } else {
+            const draft = await applicationApi(
+                "create-verification-draft",
+                {}
+            );
+
+            lawyerVerification = draft.verification || draft;
+
+            if (!lawyerVerification.status) {
+                lawyerVerification.status = "draft";
+            }
+        }
+
+        verificationDocuments = Array.isArray(lawyerVerification.documents)
+            ? lawyerVerification.documents
+            : [];
+
+        fillVerificationForm(lawyerVerification);
+        renderVerificationDocuments();
+
+        renderVerificationStatus(
+            getVerificationStatus(),
+            lawyerVerification.rejectionReason || ""
         );
 
     } catch (error) {
-        console.error("Could not mark notification as read:", error);
-    }
-}
+        console.error("Error loading lawyer verification:", error);
 
-
-// Mark all notifications as read
-async function markAllLawyerNotificationsAsRead() {
-
-    const unread = lawyerNotifications.filter(
-        item => item.isRead === false
-    );
-
-    if (!unread.length) return;
-
-    if (markAllReadButton) {
-        markAllReadButton.disabled = true;
-    }
-
-    try {
-        await Promise.all(
-            unread.map(item =>
-                updateDoc(
-                    doc(db, "notifications", item.id),
-                    { isRead: true }
-                )
-            )
+        showMessage(
+            error.message || "Unable to load your verification details.",
+            "error"
         );
-
-    } catch (error) {
-        console.error("Could not mark all notifications as read:", error);
 
     } finally {
-        if (markAllReadButton) {
-            markAllReadButton.disabled = false;
-        }
+        verificationLoading = false;
     }
 }
 
 
-// Toggle notification dropdown
-notificationButton?.addEventListener("click", () => {
+// ============================================
+// VALIDATE VERIFICATION FILE
+// ============================================
 
-    if (!notificationDropdown) return;
+function validateVerificationFile(file) {
+    const allowedTypes = [
+        "application/pdf",
+        "image/jpeg",
+        "image/png"
+    ];
 
-    const isOpening = notificationDropdown.hidden;
-
-    notificationDropdown.hidden = !isOpening;
-
-    notificationButton.setAttribute(
-        "aria-expanded",
-        String(isOpening)
-    );
-});
-
-
-// Handle individual notification clicks
-notificationList?.addEventListener("click", event => {
-
-    const item = event.target.closest("[data-notification-id]");
-
-    if (!item) return;
-
-    markLawyerNotificationAsRead(
-        item.dataset.notificationId
-    );
-});
-
-
-// Keyboard support
-notificationList?.addEventListener("keydown", event => {
-
-    if (event.key !== "Enter" && event.key !== " ") return;
-
-    const item = event.target.closest("[data-notification-id]");
-
-    if (!item) return;
-
-    event.preventDefault();
-
-    markLawyerNotificationAsRead(
-        item.dataset.notificationId
-    );
-});
-
-
-// Mark all as read
-markAllReadButton?.addEventListener(
-    "click",
-    markAllLawyerNotificationsAsRead
-);
-
-
-// Close dropdown when clicking outside
-document.addEventListener("click", event => {
-
-    if (
-        notificationDropdown &&
-        notificationButton &&
-        !event.target.closest(".notification-wrapper")
-    ) {
-        notificationDropdown.hidden = true;
-
-        notificationButton.setAttribute(
-            "aria-expanded",
-            "false"
+    if (!allowedTypes.includes(file.type)) {
+        throw new Error(
+            `${file.name}: Only PDF, JPG and PNG files are allowed.`
         );
     }
+
+    if (file.size > MAX_FILE_SIZE) {
+        throw new Error(
+            `${file.name}: File size must not exceed 5 MB.`
+        );
+    }
+}
+
+
+// ============================================
+// UPLOAD VERIFICATION DOCUMENTS
+// ============================================
+
+async function uploadVerificationDocuments(files, documentType) {
+    if (!currentUser) {
+        throw new Error("Please log in again.");
+    }
+
+    const editableStatuses = ["draft", "rejected", "withdrawn"];
+
+    if (!editableStatuses.includes(getVerificationStatus())) {
+        throw new Error(
+            "Documents can only be uploaded while your application is editable."
+        );
+    }
+
+    if (!VERIFICATION_DOCUMENT_TYPES[documentType]) {
+        throw new Error("Please select a valid document category.");
+    }
+
+    if (verificationDocuments.length + files.length > MAX_DOCUMENTS) {
+        throw new Error(
+            `You can upload a maximum of ${MAX_DOCUMENTS} verification documents.`
+        );
+    }
+
+    for (const file of files) {
+        validateVerificationFile(file);
+
+        // Request a secure signed upload URL.
+        const permission = await applicationApi(
+            "create-verification-upload-url",
+            {
+                documentType,
+                fileName: file.name,
+                mimeType: file.type,
+                fileSize: file.size
+            }
+        );
+
+        if (!permission.storagePath || !permission.uploadToken) {
+            throw new Error("The server did not return a valid upload permission.");
+        }
+
+        const bucket = permission.bucket || STORAGE_BUCKET;
+
+        // Upload directly to the private Supabase bucket.
+        const { error: uploadError } = await supabase.storage
+            .from(bucket)
+            .uploadToSignedUrl(
+                permission.storagePath,
+                permission.uploadToken,
+                file
+            );
+
+        if (uploadError) {
+            throw new Error(
+                `Upload failed for ${file.name}: ${uploadError.message}`
+            );
+        }
+
+        // Register uploaded document metadata with the backend.
+        const registration = await applicationApi(
+            "register-verification-document",
+            {
+                storagePath: permission.storagePath,
+                documentType,
+                fileName: file.name,
+                mimeType: file.type,
+                fileSize: file.size
+            }
+        );
+
+        const savedDocument = registration.document || {
+            documentType,
+            fileName: file.name,
+            mimeType: file.type,
+            fileSize: file.size
+        };
+
+        verificationDocuments.push(savedDocument);
+
+        renderVerificationDocuments();
+    }
+}
+
+
+// ============================================
+// VERIFICATION DOCUMENT INPUT
+// ============================================
+
+const verificationFileInput = document.getElementById(
+    "verificationDocuments"
+);
+
+const verificationDocumentTypeSelect = document.getElementById(
+    "verificationDocumentType"
+);
+
+if (verificationFileInput) {
+    verificationFileInput.addEventListener("change", async () => {
+        const files = Array.from(verificationFileInput.files || []);
+
+        if (!files.length) return;
+
+        const documentType = verificationDocumentTypeSelect?.value;
+
+        if (!documentType) {
+            showMessage(
+                "Please select a document category first.",
+                "error"
+            );
+
+            verificationFileInput.value = "";
+            return;
+        }
+
+        try {
+            showMessage("Uploading verification documents...", "info");
+
+            await uploadVerificationDocuments(files, documentType);
+
+            showMessage(
+                "Verification documents uploaded successfully.",
+                "success"
+            );
+
+        } catch (error) {
+            console.error("Verification upload error:", error);
+
+            showMessage(
+                error.message || "Unable to upload verification documents.",
+                "error"
+            );
+
+        } finally {
+            verificationFileInput.value = "";
+        }
+    });
+}
+
+
+// ============================================
+// SUBMIT VERIFICATION APPLICATION
+// ============================================
+
+const verificationForm = document.getElementById("verificationForm");
+
+if (verificationForm) {
+    verificationForm.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const submitButton = document.getElementById(
+            "submitVerificationButton"
+        );
+
+        if (!currentUser) {
+            showMessage("Please log in again.", "error");
+            return;
+        }
+
+        if (
+            getVerificationStatus() === "pending" ||
+            getVerificationStatus() === "verified"
+        ) {
+            showMessage(
+                "Your verification application cannot currently be edited.",
+                "error"
+            );
+            return;
+        }
+
+        const fullName = document.getElementById(
+            "verificationFullName"
+        )?.value.trim();
+
+        const barNumber = document.getElementById(
+            "verificationBarNumber"
+        )?.value.trim();
+
+        const practisingCertificateNumber = document.getElementById(
+            "practisingCertificateNumber"
+        )?.value.trim();
+
+        const practiceArea = document.getElementById(
+            "verificationPracticeArea"
+        )?.value;
+
+        const yearsOfExperience = Number(
+            document.getElementById("yearsOfExperience")?.value
+        );
+
+        const qualification = document.getElementById(
+            "qualification"
+        )?.value.trim();
+
+        const institution = document.getElementById(
+            "institution"
+        )?.value.trim();
+
+        const notes = document.getElementById(
+            "verificationNotes"
+        )?.value.trim() || "";
+
+        if (
+            !fullName ||
+            !barNumber ||
+            !practisingCertificateNumber ||
+            !practiceArea ||
+            !qualification ||
+            !institution
+        ) {
+            showMessage(
+                "Please complete all required verification fields.",
+                "error"
+            );
+            return;
+        }
+
+        if (
+            !Number.isInteger(yearsOfExperience) ||
+            yearsOfExperience < 0 ||
+            yearsOfExperience > 70
+        ) {
+            showMessage(
+                "Enter a valid number of years of experience (0–70).",
+                "error"
+            );
+            return;
+        }
+
+        const hasAdmissionCertificate = verificationDocuments.some(
+            documentData =>
+                documentData.documentType === "admission_certificate"
+        );
+
+        const hasPractisingCertificate = verificationDocuments.some(
+            documentData =>
+                documentData.documentType === "practising_certificate"
+        );
+
+        if (!hasAdmissionCertificate || !hasPractisingCertificate) {
+            showMessage(
+                "Upload both your Advocate Admission Certificate and current Practising Certificate before submitting.",
+                "error"
+            );
+            return;
+        }
+
+        const originalButtonText = submitButton?.textContent;
+
+        try {
+            if (submitButton) {
+                submitButton.disabled = true;
+                submitButton.textContent = "Submitting...";
+            }
+
+            const result = await applicationApi(
+                "submit-lawyer-verification",
+                {
+                    fullName,
+                    barNumber,
+                    practisingCertificateNumber,
+                    practiceArea,
+                    yearsOfExperience,
+                    qualification,
+                    institution,
+                    notes
+                }
+            );
+
+            lawyerVerification = {
+                ...lawyerVerification,
+                fullName,
+                barNumber,
+                practisingCertificateNumber,
+                practiceArea,
+                yearsOfExperience,
+                qualification,
+                institution,
+                notes,
+                status: result.status || "pending"
+            };
+
+            renderVerificationStatus(
+                lawyerVerification.status,
+                lawyerVerification.rejectionReason || ""
+            );
+
+            showMessage(
+                "Your verification application has been submitted successfully.",
+                "success"
+            );
+
+        } catch (error) {
+            console.error("Verification submission error:", error);
+
+            showMessage(
+                error.message || "Unable to submit your verification application.",
+                "error"
+            );
+
+        } finally {
+            if (submitButton) {
+                submitButton.disabled =
+                    getVerificationStatus() === "pending" ||
+                    getVerificationStatus() === "verified";
+
+                if (
+                    getVerificationStatus() !== "pending" &&
+                    getVerificationStatus() !== "verified"
+                ) {
+                    submitButton.textContent =
+                        originalButtonText || "Submit for Verification";
+                }
+            }
+        }
+    });
+}
+
+
+
+// ============================================
+// FLEXIBLE MESSAGE INPUT
+// ============================================
+
+function resizeMessageInput() {
+    if (!messageInput) return;
+
+    messageInput.style.height = "auto";
+
+    messageInput.style.height =
+        `${Math.min(messageInput.scrollHeight, 140)}px`;
+}
+
+messageInput?.addEventListener("input", resizeMessageInput);
+
+messageInput?.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        messageForm?.requestSubmit();
+    }
 });
-
-
-// ============================================
-// NAVIGATION
-// ============================================
 
 
 // ============================================
@@ -563,170 +907,93 @@ const sectionTitles = {
     appointments: "Appointments",
     messages: "Messages",
     profile: "Professional Profile",
+    verification: "Professional Verification",
     "find-firms": "Find Law Firms",
     "my-applications": "My Applications"
 };
 
-
-// ============================================
-// OPEN DASHBOARD SECTION
-// ============================================
-
 function openSection(sectionId) {
-
     const target = $(sectionId);
 
-    if (!target || !sectionTitles[sectionId]) return;
+    if (!target || !sectionTitles[sectionId]) {
+        console.warn("Dashboard section not found:", sectionId);
+        return;
+    }
 
-    // Hide all dashboard sections.
-    document.querySelectorAll(".dashboard-section")
-        .forEach(section => {
-            section.classList.remove("active");
-        });
+    document.querySelectorAll(".dashboard-section").forEach(section => {
+        section.classList.remove("active");
+    });
 
-    // Display selected section.
     target.classList.add("active");
 
-    // Update active navigation button.
-    document.querySelectorAll("[data-section]")
-        .forEach(button => {
+    document.querySelectorAll("[data-section]").forEach(button => {
+        button.classList.toggle(
+            "active",
+            button.dataset.section === sectionId
+        );
+    });
+    if (sectionId === "verification") {
+    loadLawyerVerification();
+    }
 
-            button.classList.toggle(
-                "active",
-                button.dataset.section === sectionId
-            );
-
-        });
-
-    // Update page heading.
     setText("pageTitle", sectionTitles[sectionId]);
 
     clearMessage();
-
-    // Automatically close mobile sidebar.
     closeSidebar();
 }
 
-
-// ============================================
-// OPEN SIDEBAR
-// ============================================
-
 function openSidebar() {
-
     if (!sidebar) return;
 
     sidebar.classList.add("open");
-
-    menuButton?.setAttribute(
-        "aria-expanded",
-        "true"
-    );
+    menuButton?.setAttribute("aria-expanded", "true");
 }
 
-
-// ============================================
-// CLOSE SIDEBAR
-// ============================================
-
 function closeSidebar() {
-
     if (!sidebar) return;
 
     sidebar.classList.remove("open");
-
-    menuButton?.setAttribute(
-        "aria-expanded",
-        "false"
-    );
+    menuButton?.setAttribute("aria-expanded", "false");
 }
 
-
-// ============================================
-// TOGGLE SIDEBAR
-// ============================================
-
 function toggleSidebar() {
-
     if (!sidebar) return;
 
     if (sidebar.classList.contains("open")) {
-
         closeSidebar();
-
     } else {
-
         openSidebar();
-
     }
 }
 
-
-// ============================================
-// HAMBURGER BUTTON
-// ============================================
-
 menuButton?.addEventListener("click", event => {
-
     event.stopPropagation();
-
     toggleSidebar();
-
 });
 
-
-// ============================================
-// SIDEBAR NAVIGATION BUTTONS
-// ============================================
-
-document.querySelectorAll("[data-section]")
-    .forEach(button => {
-
-        button.addEventListener("click", () => {
-
-            const sectionId = button.dataset.section;
-
-            openSection(sectionId);
-
-        });
-
+document.querySelectorAll("[data-section]").forEach(button => {
+    button.addEventListener("click", () => {
+        openSection(button.dataset.section);
     });
-
-
-// ============================================
-// CLOSE SIDEBAR WHEN CLICKING OUTSIDE
-// ============================================
+});
 
 document.addEventListener("click", event => {
-
     if (!sidebar?.classList.contains("open")) return;
 
     const clickedInsideSidebar = sidebar.contains(event.target);
-
     const clickedMenuButton = menuButton?.contains(event.target);
 
     if (!clickedInsideSidebar && !clickedMenuButton) {
-
         closeSidebar();
-
     }
-
 });
-
-
-// ============================================
-// CLOSE SIDEBAR USING ESCAPE
-// ============================================
 
 document.addEventListener("keydown", event => {
-
     if (event.key === "Escape") {
-
         closeSidebar();
-
     }
-
 });
+
 
 // ============================================
 // LOAD LAWYER PROFILE
@@ -745,7 +1012,8 @@ async function loadProfile(user) {
     const profile = profileSnapshot.data();
 
     if (profile.role !== "lawyer") {
-        window.location.replace("../auth/login.html");
+        window.location.replace("../pages/login.html");
+
         throw new Error(
             "This dashboard is available to lawyer accounts only."
         );
@@ -758,19 +1026,33 @@ async function loadProfile(user) {
     setText("welcomeName", fullName);
     setText("topbarUserName", fullName);
     setText("profileName", fullName);
-    setText("profilePracticeArea", profile.practiceArea || "Practice area not set");
-    setText("profileEmail", profile.email || user.email || "");
+    setText(
+        "profilePracticeArea",
+        profile.practiceArea || "Practice area not set"
+    );
 
     setAvatar("userAvatar", fullName);
     setAvatar("profileAvatar", fullName);
 
-    $("profileFullName").value = profile.fullName || "";
-    $("profilePhone").value = profile.phone || "";
-    $("profilePracticeArea").value = profile.practiceArea || "";
-    $("profileBarNumber").value = profile.barAdmissionNumber || "";
+    if ($("profileFullName")) {
+        $("profileFullName").value = profile.fullName || "";
+    }
 
-    // Preserve the authenticated account email as the source of truth.
-    $("profileEmail").value = user.email || profile.email || "";
+    if ($("profilePhone")) {
+        $("profilePhone").value = profile.phone || "";
+    }
+
+    if ($("profilePracticeArea")) {
+        $("profilePracticeArea").value = profile.practiceArea || "";
+    }
+
+    if ($("profileBarNumber")) {
+        $("profileBarNumber").value = profile.barAdmissionNumber || "";
+    }
+
+    if ($("profileEmail")) {
+        $("profileEmail").value = user.email || profile.email || "";
+    }
 }
 
 
@@ -778,7 +1060,7 @@ async function loadProfile(user) {
 // SAVE PROFILE
 // ============================================
 
-profileForm?.addEventListener("submit", async (event) => {
+profileForm?.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!currentUser || !currentProfile) return;
@@ -789,13 +1071,19 @@ profileForm?.addEventListener("submit", async (event) => {
     const barAdmissionNumber = $("profileBarNumber").value.trim();
 
     if (!fullName || !phone || !practiceArea || !barAdmissionNumber) {
-        showMessage("Please complete all required profile fields.", "error");
+        showMessage(
+            "Please complete all required profile fields.",
+            "error"
+        );
         return;
     }
 
     const saveButton = $("saveProfileButton");
-    saveButton.disabled = true;
-    saveButton.textContent = "Saving...";
+
+    if (saveButton) {
+        saveButton.disabled = true;
+        saveButton.textContent = "Saving...";
+    }
 
     try {
         await updateDoc(
@@ -806,19 +1094,6 @@ profileForm?.addEventListener("submit", async (event) => {
                 practiceArea,
                 barAdmissionNumber
             }
-        );
-
-        // Keep the directory's public fields synchronised.
-        // Email, phone and bar number remain in the private users document.
-        await setDoc(
-            doc(db, "publicLawyers", currentUser.uid),
-            {
-                uid: currentUser.uid,
-                fullName,
-                practiceArea,
-                createdAt: serverTimestamp()
-            },
-            { merge: true }
         );
 
         currentProfile = {
@@ -837,7 +1112,10 @@ profileForm?.addEventListener("submit", async (event) => {
         setAvatar("userAvatar", fullName);
         setAvatar("profileAvatar", fullName);
 
-        showMessage("Your professional profile has been updated.", "success");
+        showMessage(
+            "Your professional profile has been updated.",
+            "success"
+        );
 
     } catch (error) {
         console.error("Profile update failed:", error);
@@ -846,20 +1124,18 @@ profileForm?.addEventListener("submit", async (event) => {
             "We couldn't save your profile. Check your Firestore rules and try again.",
             "error"
         );
+
     } finally {
-        saveButton.disabled = false;
-        saveButton.textContent = "Save Changes";
+        if (saveButton) {
+            saveButton.disabled = false;
+            saveButton.textContent = "Save Changes";
+        }
     }
 });
 
 
 // ============================================
-// LOAD CLIENT REQUESTS
-//
-// Expected collection: consultationRequests
-// Expected fields:
-// lawyerId, clientName, subject, description,
-// status, requestedAt
+// CLIENT REQUESTS
 // ============================================
 
 async function loadRequests() {
@@ -877,15 +1153,13 @@ async function loadRequests() {
 
         const snapshot = await getDocs(requestQuery);
 
-        requests = snapshot.docs.map((item) => ({
+        requests = snapshot.docs.map(item => ({
             id: item.id,
             ...item.data()
         }));
 
         requests.sort((a, b) => {
-            const dateA = a.requestedAt?.toMillis?.() || 0;
-            const dateB = b.requestedAt?.toMillis?.() || 0;
-            return dateB - dateA;
+            return toMillis(b.requestedAt) - toMillis(a.requestedAt);
         });
 
         renderRequests();
@@ -906,39 +1180,30 @@ async function loadRequests() {
     }
 }
 
-
 function createRequestItem(request, compact = false) {
     const item = element("article", "data-item");
     const main = element("div", "data-item-main");
 
-    const title = request.subject || "Consultation request";
-    main.appendChild(element("h4", "", title));
+    main.appendChild(
+        element("h4", "", request.subject || "Consultation request")
+    );
 
-    main.appendChild(element(
-        "p",
-        "",
-        `Client: ${request.clientName || "Client"}`
-    ));
+    main.appendChild(
+        element("p", "", `Client: ${request.clientName || "Client"}`)
+    );
 
     if (request.description) {
-        main.appendChild(element(
-            "p",
-            "",
-            request.description
-        ));
+        main.appendChild(element("p", "", request.description));
     }
 
-    main.appendChild(element(
-        "p",
-        "item-date",
-        `Requested: ${formatDate(request.requestedAt)}`
-    ));
+    main.appendChild(
+        element("p", "item-date", `Requested: ${formatDate(request.requestedAt)}`)
+    );
 
     const status = normaliseStatus(request.status);
     main.appendChild(makeStatus(status));
 
     if (!compact && status === "pending") {
-        // Inline feedback field
         const feedbackGroup = element("div", "feedback-group");
 
         const feedbackLabel = element(
@@ -948,18 +1213,18 @@ function createRequestItem(request, compact = false) {
         );
 
         const feedbackInput = element("textarea", "feedback-input");
+
         feedbackInput.placeholder =
             "Write a message to explain your decision...";
+
         feedbackInput.rows = 3;
         feedbackInput.maxLength = 1000;
-
-        feedbackLabel.htmlFor = `feedback-${request.id}`;
         feedbackInput.id = `feedback-${request.id}`;
+        feedbackLabel.htmlFor = feedbackInput.id;
 
         feedbackGroup.append(feedbackLabel, feedbackInput);
         main.appendChild(feedbackGroup);
 
-        // Accept and Decline buttons
         const actions = element("div", "item-actions");
 
         const acceptButton = element(
@@ -967,6 +1232,7 @@ function createRequestItem(request, compact = false) {
             "small-button accept",
             "Accept"
         );
+
         acceptButton.type = "button";
 
         acceptButton.addEventListener("click", () => {
@@ -983,6 +1249,7 @@ function createRequestItem(request, compact = false) {
             "small-button decline",
             "Decline"
         );
+
         declineButton.type = "button";
 
         declineButton.addEventListener("click", () => {
@@ -997,29 +1264,21 @@ function createRequestItem(request, compact = false) {
         actions.append(acceptButton, declineButton);
         main.appendChild(actions);
     }
-    
-    // Allow lawyers to schedule appointments for accepted requests.
-    if (!compact && normaliseStatus(request.status) === "accepted") {
+
+    if (!compact && status === "accepted") {
         const existingAppointment = appointments.find(
-            (appointment) => appointment.requestId === request.id
+            appointment => appointment.requestId === request.id
         );
 
         if (existingAppointment) {
-            const scheduledInfo = element(
-                "div",
-                "saved-feedback"
-            );
+            const scheduledInfo = element("div", "saved-feedback");
 
             scheduledInfo.appendChild(
                 element("strong", "", "Appointment scheduled")
             );
 
             scheduledInfo.appendChild(
-                element(
-                    "p",
-                    "",
-                    formatDate(existingAppointment.dateTime)
-                )
+                element("p", "", formatDate(existingAppointment.dateTime))
             );
 
             main.appendChild(scheduledInfo);
@@ -1041,9 +1300,8 @@ function createRequestItem(request, compact = false) {
             dateInput.type = "date";
             dateInput.min = new Date().toLocaleDateString("en-CA");
             dateInput.required = true;
-
-            dateLabel.htmlFor = `appointment-date-${request.id}`;
-            dateInput.id = dateLabel.htmlFor;
+            dateInput.id = `appointment-date-${request.id}`;
+            dateLabel.htmlFor = dateInput.id;
 
             const timeLabel = element(
                 "label",
@@ -1054,9 +1312,8 @@ function createRequestItem(request, compact = false) {
             const timeInput = element("input", "feedback-input");
             timeInput.type = "time";
             timeInput.required = true;
-
-            timeLabel.htmlFor = `appointment-time-${request.id}`;
-            timeInput.id = timeLabel.htmlFor;
+            timeInput.id = `appointment-time-${request.id}`;
+            timeLabel.htmlFor = timeInput.id;
 
             const scheduleButton = element(
                 "button",
@@ -1087,15 +1344,17 @@ function createRequestItem(request, compact = false) {
         }
     }
 
-    // Display previously saved feedback
     if (request.lawyerFeedback) {
         const savedFeedback = element("div", "saved-feedback");
+
         savedFeedback.appendChild(
             element("strong", "", "Your feedback")
         );
+
         savedFeedback.appendChild(
             element("p", "", request.lawyerFeedback)
         );
+
         main.appendChild(savedFeedback);
     }
 
@@ -1108,11 +1367,12 @@ function renderRequests() {
     const recentContainer = $("recentRequests");
 
     const searchTerm = ($("requestSearch")?.value || "")
-        .trim().toLowerCase();
+        .trim()
+        .toLowerCase();
 
     const selectedStatus = $("requestStatusFilter")?.value || "";
 
-    const filtered = requests.filter((request) => {
+    const filtered = requests.filter(request => {
         const haystack = [
             request.clientName,
             request.subject,
@@ -1125,7 +1385,7 @@ function renderRequests() {
             (!selectedStatus || status === selectedStatus);
     });
 
-    if (filtered.length === 0) {
+    if (!filtered.length) {
         showEmpty(
             container,
             requests.length
@@ -1134,17 +1394,17 @@ function renderRequests() {
         );
     } else {
         container.replaceChildren(
-            ...filtered.map((request) => createRequestItem(request))
+            ...filtered.map(request => createRequestItem(request))
         );
     }
 
     const recent = requests.slice(0, 3);
 
-    if (recent.length === 0) {
+    if (!recent.length) {
         showEmpty(recentContainer, "No client requests yet.");
     } else {
         recentContainer.replaceChildren(
-            ...recent.map((request) => createRequestItem(request, true))
+            ...recent.map(request => createRequestItem(request, true))
         );
     }
 }
@@ -1153,7 +1413,9 @@ $("requestSearch")?.addEventListener("input", renderRequests);
 $("requestStatusFilter")?.addEventListener("change", renderRequests);
 
 
-
+// ============================================
+// UPDATE REQUEST STATUS
+// ============================================
 
 async function updateRequestStatus(
     requestId,
@@ -1173,10 +1435,7 @@ async function updateRequestStatus(
         return;
     }
 
-    // Find the consultation request.
-    const request = requests.find(
-        (item) => item.id === requestId
-    );
+    const request = requests.find(item => item.id === requestId);
 
     if (!request || !request.clientId) {
         showMessage(
@@ -1192,8 +1451,6 @@ async function updateRequestStatus(
     button.textContent = "Saving...";
 
     try {
-
-        // 1. Update consultation request status.
         await updateDoc(
             doc(db, "consultationRequests", requestId),
             {
@@ -1203,36 +1460,22 @@ async function updateRequestStatus(
             }
         );
 
-        // 2. Update local request data.
         request.status = status;
         request.lawyerFeedback = lawyerFeedback;
 
-        // 3. Create a notification for the client.
-        const notificationType =
-            status === "accepted"
-                ? "consultation_accepted"
-                : "consultation_declined";
+        const notificationType = status === "accepted"
+            ? "consultation_accepted"
+            : "consultation_declined";
 
-        const notificationTitle =
-            status === "accepted"
-                ? "Consultation Request Accepted"
-                : "Consultation Request Declined";
+        const notificationTitle = status === "accepted"
+            ? "Consultation Request Accepted"
+            : "Consultation Request Declined";
 
-        const notificationMessage =
-            status === "accepted"
-                ? `${currentProfile.fullName || "Your lawyer"} has accepted your consultation request.`
-                : `${currentProfile.fullName || "Your lawyer"} has declined your consultation request.`;
-
-        console.log("Notification data:", {
-                recipientId: request.clientId,
-                senderId: currentUser.uid,
-                type: notificationType,
-                relatedId: requestId,
-                status: request.status
-            });
+        const notificationMessage = status === "accepted"
+            ? `${currentProfile.fullName || "Your lawyer"} has accepted your consultation request.`
+            : `${currentProfile.fullName || "Your lawyer"} has declined your consultation request.`;
 
         try {
-
             await setDoc(
                 doc(
                     db,
@@ -1251,25 +1494,18 @@ async function updateRequestStatus(
                 }
             );
 
-            console.log(
-                "Client notification created successfully."
-            );
-
         } catch (notificationError) {
-
             console.error(
-                "Consultation updated, but notification creation failed:",
+                "Notification creation failed:",
                 notificationError
             );
 
             showMessage(
-                `Request updated, but notification failed: ${notificationError.code || notificationError.message}`,
+                "The request was updated, but the client notification could not be created.",
                 "error"
             );
-
         }
 
-        // 4. Refresh dashboard.
         renderRequests();
         updateStatistics();
 
@@ -1279,9 +1515,7 @@ async function updateRequestStatus(
         );
 
     } catch (error) {
-
         console.error("Could not update request:", error);
-        console.error("Firebase error code:", error.code);
 
         showMessage(
             `Could not update request: ${error.message}`,
@@ -1289,15 +1523,22 @@ async function updateRequestStatus(
         );
 
     } finally {
-
         button.disabled = false;
         button.textContent = originalText;
-
     }
 }
 
 
-async function scheduleAppointment(request, dateInput, timeInput, button) {
+// ============================================
+// SCHEDULE APPOINTMENT
+// ============================================
+
+async function scheduleAppointment(
+    request,
+    dateInput,
+    timeInput,
+    button
+) {
     if (!currentUser) return;
 
     if (normaliseStatus(request.status) !== "accepted") {
@@ -1320,7 +1561,10 @@ async function scheduleAppointment(request, dateInput, timeInput, button) {
     const time = timeInput.value;
 
     if (!date || !time) {
-        showMessage("Please select an appointment date and time.", "error");
+        showMessage(
+            "Please select an appointment date and time.",
+            "error"
+        );
         return;
     }
 
@@ -1335,12 +1579,11 @@ async function scheduleAppointment(request, dateInput, timeInput, button) {
     }
 
     button.disabled = true;
+
     const originalText = button.textContent;
     button.textContent = "Scheduling...";
 
     try {
-        // Prevent duplicate appointments for the same request.
-        
         const existingQuery = query(
             collection(db, "appointments"),
             where("lawyerId", "==", currentUser.uid)
@@ -1349,7 +1592,7 @@ async function scheduleAppointment(request, dateInput, timeInput, button) {
         const existingSnapshot = await getDocs(existingQuery);
 
         const alreadyScheduled = existingSnapshot.docs.some(
-            (item) => item.data().requestId === request.id
+            item => item.data().requestId === request.id
         );
 
         if (alreadyScheduled) {
@@ -1380,28 +1623,22 @@ async function scheduleAppointment(request, dateInput, timeInput, button) {
         );
 
     } catch (error) {
-    console.error("Appointment scheduling failed:", error);
-    console.error("Firebase error code:", error.code);
-    console.error("Firebase error message:", error.message);
+        console.error("Appointment scheduling failed:", error);
 
-    showMessage(
-        `Scheduling failed: ${error.code || "unknown-error"} — ${error.message || "Unknown error"}`,
-        "error"
-    );
-} finally {
+        showMessage(
+            `Scheduling failed: ${error.code || "unknown-error"} — ${error.message || "Unknown error"}`,
+            "error"
+        );
+
+    } finally {
         button.disabled = false;
         button.textContent = originalText;
     }
 }
 
 
-
 // ============================================
-// LOAD APPOINTMENTS
-//
-// Expected collection: appointments
-// Expected fields:
-// lawyerId, clientName, title, dateTime, status
+// APPOINTMENTS
 // ============================================
 
 async function loadAppointments() {
@@ -1419,7 +1656,7 @@ async function loadAppointments() {
 
         const snapshot = await getDocs(appointmentQuery);
 
-        appointments = snapshot.docs.map((item) => ({
+        appointments = snapshot.docs.map(item => ({
             id: item.id,
             ...item.data()
         }));
@@ -1447,35 +1684,21 @@ async function loadAppointments() {
     }
 }
 
-function toMillis(value) {
-    if (value?.toMillis) return value.toMillis();
-    if (value?.seconds) return value.seconds * 1000;
-
-    const result = new Date(value || 0).getTime();
-    return Number.isNaN(result) ? 0 : result;
-}
-
 function createAppointmentItem(appointment) {
     const item = element("article", "data-item");
     const main = element("div", "data-item-main");
 
-    main.appendChild(element(
-        "h4",
-        "",
-        appointment.title || "Client consultation"
-    ));
+    main.appendChild(
+        element("h4", "", appointment.title || "Client consultation")
+    );
 
-    main.appendChild(element(
-        "p",
-        "",
-        `Client: ${appointment.clientName || "Client"}`
-    ));
+    main.appendChild(
+        element("p", "", `Client: ${appointment.clientName || "Client"}`)
+    );
 
-    main.appendChild(element(
-        "p",
-        "item-date",
-        formatDate(appointment.dateTime)
-    ));
+    main.appendChild(
+        element("p", "item-date", formatDate(appointment.dateTime))
+    );
 
     main.appendChild(makeStatus(appointment.status));
 
@@ -1488,11 +1711,12 @@ function renderAppointments() {
     const recentContainer = $("recentAppointments");
 
     const searchTerm = ($("appointmentSearch")?.value || "")
-        .trim().toLowerCase();
+        .trim()
+        .toLowerCase();
 
     const selectedStatus = $("appointmentStatusFilter")?.value || "";
 
-    const filtered = appointments.filter((appointment) => {
+    const filtered = appointments.filter(appointment => {
         const haystack = [
             appointment.clientName,
             appointment.title
@@ -1504,7 +1728,7 @@ function renderAppointments() {
             (!selectedStatus || status === selectedStatus);
     });
 
-    if (filtered.length === 0) {
+    if (!filtered.length) {
         showEmpty(
             container,
             appointments.length
@@ -1520,7 +1744,7 @@ function renderAppointments() {
     const now = Date.now();
 
     const upcoming = appointments
-        .filter((appointment) => {
+        .filter(appointment => {
             return toMillis(appointment.dateTime) >= now &&
                 !["cancelled", "completed"].includes(
                     normaliseStatus(appointment.status)
@@ -1528,7 +1752,7 @@ function renderAppointments() {
         })
         .slice(0, 3);
 
-    if (upcoming.length === 0) {
+    if (!upcoming.length) {
         showEmpty(recentContainer, "No upcoming consultations.");
     } else {
         recentContainer.replaceChildren(
@@ -1537,15 +1761,14 @@ function renderAppointments() {
     }
 }
 
+$("appointmentSearch")?.addEventListener("input", renderAppointments);
+$("appointmentStatusFilter")?.addEventListener("change", renderAppointments);
+
 
 // ============================================
-// LAW FIRM DIRECTORY AND APPLICATIONS
+// LAW FIRM DIRECTORY
 // ============================================
 
-let publicFirms = [];
-let firmApplications = [];
-
-// Load public law firm profiles
 async function loadPublicFirms() {
     const container = $("firmsList");
 
@@ -1579,16 +1802,14 @@ async function loadPublicFirms() {
     }
 }
 
-
-// Render the available law firms
 function renderPublicFirms() {
     const container = $("firmsList");
 
     if (!container) return;
 
-    const searchTerm = (
-        $("firmSearch")?.value || ""
-    ).trim().toLowerCase();
+    const searchTerm = ($("firmSearch")?.value || "")
+        .trim()
+        .toLowerCase();
 
     const filtered = publicFirms.filter(firm => {
         const areas = Array.isArray(firm.practiceAreas)
@@ -1624,11 +1845,7 @@ function renderPublicFirms() {
         );
 
         main.appendChild(
-            element(
-                "p",
-                "",
-                firm.location || "Location not provided"
-            )
+            element("p", "", firm.location || "Location not provided")
         );
 
         main.appendChild(
@@ -1672,19 +1889,16 @@ function renderPublicFirms() {
     });
 
     container.replaceChildren(...cards);
-    if (firmApplications.length) {
-    renderMyApplications();
-    }
 }
 
+$("firmSearch")?.addEventListener("input", renderPublicFirms);
 
-// Display the application form for a selected firm
+
 // ============================================
 // DISPLAY LAW FIRM APPLICATION FORM
 // ============================================
 
 async function showFirmApplicationForm(firm, card) {
-
     const existingForm = card.querySelector(".firm-application-form");
 
     if (existingForm) {
@@ -1697,18 +1911,13 @@ async function showFirmApplicationForm(firm, card) {
     try {
         showMessage("Preparing your application...", "info");
 
-        // Create a private draft through the backend.
         const draftResult = await applicationApi(
             "create-application-draft",
-            {
-                firmId: firm.id
-            }
+            { firmId: firm.id }
         );
 
         const applicationId = getApplicationId(draftResult);
-
         const form = element("form", "firm-application-form");
-
         const uploadedDocuments = [];
 
         form.dataset.applicationId = applicationId;
@@ -1724,10 +1933,6 @@ async function showFirmApplicationForm(firm, card) {
                 "Complete your application and upload the required qualification documents."
             )
         );
-
-        // ------------------------------------
-        // TEXT FIELDS
-        // ------------------------------------
 
         const fields = [
             {
@@ -1780,10 +1985,6 @@ async function showFirmApplicationForm(firm, card) {
             form.appendChild(group);
         });
 
-        // ------------------------------------
-        // DOCUMENT UPLOAD SECTION
-        // ------------------------------------
-
         const documentSection = element("div", "feedback-group");
 
         documentSection.appendChild(
@@ -1799,7 +2000,6 @@ async function showFirmApplicationForm(firm, card) {
         );
 
         const documentList = element("div", "uploaded-document-list");
-
         documentSection.appendChild(documentList);
 
         const documentTypes = [
@@ -1845,7 +2045,6 @@ async function showFirmApplicationForm(firm, card) {
 
             uploadedDocuments.forEach(document => {
                 const item = element("div", "uploaded-document-item");
-
                 const details = element("div", "uploaded-document-details");
 
                 details.appendChild(
@@ -1891,7 +2090,10 @@ async function showFirmApplicationForm(firm, card) {
 
                         renderUploadedDocuments();
 
-                        showMessage("Document removed successfully.", "success");
+                        showMessage(
+                            "Document removed successfully.",
+                            "success"
+                        );
 
                     } catch (error) {
                         console.error("Document removal failed:", error);
@@ -1917,12 +2119,14 @@ async function showFirmApplicationForm(firm, card) {
             const label = element(
                 "label",
                 "feedback-label",
-                documentType.label + (documentType.required ? " *" : "")
+                documentType.label +
+                (documentType.required ? " *" : "")
             );
 
             const input = element("input", "feedback-input");
 
             input.type = "file";
+
             input.accept = documentType.type === "cv"
                 ? ".pdf,application/pdf"
                 : ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
@@ -1933,7 +2137,6 @@ async function showFirmApplicationForm(firm, card) {
             group.appendChild(label);
 
             const uploadStatus = element("p", "item-date", "");
-
             group.appendChild(uploadStatus);
 
             input.addEventListener("change", async () => {
@@ -1958,9 +2161,7 @@ async function showFirmApplicationForm(firm, card) {
                     return;
                 }
 
-                if (
-                    uploadedDocuments.length + files.length > MAX_DOCUMENTS
-                ) {
+                if (uploadedDocuments.length + files.length > MAX_DOCUMENTS) {
                     showMessage(
                         `You can upload a maximum of ${MAX_DOCUMENTS} documents.`,
                         "error"
@@ -1979,7 +2180,6 @@ async function showFirmApplicationForm(firm, card) {
                         uploadStatus.textContent =
                             `Uploading ${file.name}...`;
 
-                        // 1. Request temporary upload permission.
                         const uploadPermission = await applicationApi(
                             "create-upload-url",
                             {
@@ -2000,7 +2200,6 @@ async function showFirmApplicationForm(firm, card) {
                             );
                         }
 
-                        // 2. Upload directly to the private Supabase bucket.
                         const { error: uploadError } = await supabase.storage
                             .from(uploadPermission.bucket || STORAGE_BUCKET)
                             .uploadToSignedUrl(
@@ -2009,11 +2208,8 @@ async function showFirmApplicationForm(firm, card) {
                                 file
                             );
 
-                        if (uploadError) {
-                            throw uploadError;
-                        }
+                        if (uploadError) throw uploadError;
 
-                        // 3. Register and verify the uploaded document.
                         const registration = await applicationApi(
                             "register-application-document",
                             {
@@ -2073,12 +2269,7 @@ async function showFirmApplicationForm(firm, card) {
         });
 
         renderUploadedDocuments();
-
         form.appendChild(documentSection);
-
-        // ------------------------------------
-        // FORM ACTIONS
-        // ------------------------------------
 
         const actions = element("div", "item-actions");
 
@@ -2117,7 +2308,6 @@ async function showFirmApplicationForm(firm, card) {
         });
 
         card.appendChild(form);
-
         clearMessage();
 
     } catch (error) {
@@ -2132,7 +2322,7 @@ async function showFirmApplicationForm(firm, card) {
 
 
 // ============================================
-// SUBMIT APPLICATION
+// SUBMIT LAW FIRM APPLICATION
 // ============================================
 
 async function submitFirmApplication(
@@ -2229,9 +2419,11 @@ async function submitFirmApplication(
 }
 
 
-// Load applications submitted by the logged-in lawyer
-async function loadMyApplications() {
+// ============================================
+// MY LAW FIRM APPLICATIONS
+// ============================================
 
+async function loadMyApplications() {
     const container = $("applicationsList");
 
     showEmpty(container, "Loading your applications...");
@@ -2265,10 +2457,7 @@ async function loadMyApplications() {
     }
 }
 
-
-// Render the lawyer's applications
 function renderMyApplications() {
-
     const container = $("applicationsList");
 
     if (!container) return;
@@ -2282,7 +2471,6 @@ function renderMyApplications() {
     }
 
     const cards = firmApplications.map(application => {
-
         const card = element("article", "data-item");
         const main = element("div", "data-item-main");
 
@@ -2291,11 +2479,7 @@ function renderMyApplications() {
         );
 
         main.appendChild(
-            element(
-                "h3",
-                "",
-                firm?.firmName || "Law Firm"
-            )
+            element("h3", "", firm?.firmName || "Law Firm")
         );
 
         main.appendChild(
@@ -2314,9 +2498,7 @@ function renderMyApplications() {
             )
         );
 
-        main.appendChild(
-            makeStatus(application.status)
-        );
+        main.appendChild(makeStatus(application.status));
 
         if (application.decisionNote) {
             const note = element("div", "saved-feedback");
@@ -2333,7 +2515,6 @@ function renderMyApplications() {
         }
 
         if (normaliseStatus(application.status) === "pending") {
-
             const withdrawButton = element(
                 "button",
                 "small-button decline",
@@ -2353,17 +2534,13 @@ function renderMyApplications() {
         }
 
         card.appendChild(main);
-
         return card;
     });
 
     container.replaceChildren(...cards);
 }
 
-
-// Withdraw a pending application
 async function withdrawFirmApplication(application, button) {
-
     if (!currentUser) return;
 
     if (normaliseStatus(application.status) !== "pending") {
@@ -2415,30 +2592,235 @@ async function withdrawFirmApplication(application, button) {
 }
 
 
-// Search law firms
-$("firmSearch")?.addEventListener("input", renderPublicFirms);
+// ============================================
+// LAWYER NOTIFICATIONS
+// ============================================
 
+function escapeNotificationText(value = "") {
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[character]);
+}
 
-$("appointmentSearch")?.addEventListener("input", renderAppointments);
-$("appointmentStatusFilter")?.addEventListener("change", renderAppointments);
+function formatNotificationDate(timestamp) {
+    if (!timestamp) return "Just now";
+
+    const date = timestamp.toDate
+        ? timestamp.toDate()
+        : new Date(timestamp);
+
+    if (Number.isNaN(date.getTime())) return "Just now";
+
+    return date.toLocaleString("en-KE", {
+        dateStyle: "medium",
+        timeStyle: "short"
+    });
+}
+
+function listenForLawyerNotifications(user) {
+    if (unsubscribeNotifications) {
+        unsubscribeNotifications();
+    }
+
+    const notificationsQuery = query(
+        collection(db, "notifications"),
+        where("recipientId", "==", user.uid)
+    );
+
+    unsubscribeNotifications = onSnapshot(
+        notificationsQuery,
+
+        snapshot => {
+            lawyerNotifications = snapshot.docs.map(item => ({
+                id: item.id,
+                ...item.data()
+            }));
+
+            lawyerNotifications.sort((a, b) => {
+                return toMillis(b.createdAt) - toMillis(a.createdAt);
+            });
+
+            renderLawyerNotifications();
+        },
+
+        error => {
+            console.error(
+                "Lawyer notification listener failed:",
+                error
+            );
+        }
+    );
+}
+
+function renderLawyerNotifications() {
+    if (!notificationList || !notificationCount) return;
+
+    const unreadCount = lawyerNotifications.filter(
+        item => item.isRead === false
+    ).length;
+
+    notificationCount.textContent =
+        unreadCount > 99 ? "99+" : unreadCount;
+
+    notificationCount.hidden = unreadCount === 0;
+
+    if (notificationSubtitle) {
+        notificationSubtitle.textContent =
+            unreadCount === 0
+                ? "You're all caught up."
+                : `You have ${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}.`;
+    }
+
+    if (!lawyerNotifications.length) {
+        notificationList.innerHTML = `
+            <div class="notification-empty">
+                <p>No notifications yet.</p>
+            </div>
+        `;
+        return;
+    }
+
+    notificationList.innerHTML = lawyerNotifications.map(item => `
+        <div
+            class="notification-item ${item.isRead ? "" : "unread"}"
+            data-notification-id="${escapeNotificationText(item.id)}"
+            role="button"
+            tabindex="0"
+        >
+            <div class="notification-item-content">
+                <h4>${escapeNotificationText(item.title || "Notification")}</h4>
+                <p>${escapeNotificationText(item.message || "")}</p>
+                <small>${escapeNotificationText(formatNotificationDate(item.createdAt))}</small>
+            </div>
+        </div>
+    `).join("");
+}
+
+async function markLawyerNotificationAsRead(notificationId) {
+    const notification = lawyerNotifications.find(
+        item => item.id === notificationId
+    );
+
+    if (!notification || notification.isRead) return;
+
+    try {
+        await updateDoc(
+            doc(db, "notifications", notificationId),
+            { isRead: true }
+        );
+
+    } catch (error) {
+        console.error(
+            "Could not mark notification as read:",
+            error
+        );
+    }
+}
+
+async function markAllLawyerNotificationsAsRead() {
+    const unread = lawyerNotifications.filter(
+        item => item.isRead === false
+    );
+
+    if (!unread.length) return;
+
+    if (markAllReadButton) {
+        markAllReadButton.disabled = true;
+    }
+
+    try {
+        await Promise.all(
+            unread.map(item =>
+                updateDoc(
+                    doc(db, "notifications", item.id),
+                    { isRead: true }
+                )
+            )
+        );
+
+    } catch (error) {
+        console.error(
+            "Could not mark all notifications as read:",
+            error
+        );
+
+    } finally {
+        if (markAllReadButton) {
+            markAllReadButton.disabled = false;
+        }
+    }
+}
+
+notificationButton?.addEventListener("click", () => {
+    if (!notificationDropdown) return;
+
+    const isOpening = notificationDropdown.hidden;
+
+    notificationDropdown.hidden = !isOpening;
+
+    notificationButton.setAttribute(
+        "aria-expanded",
+        String(isOpening)
+    );
+});
+
+notificationList?.addEventListener("click", event => {
+    const item = event.target.closest("[data-notification-id]");
+
+    if (!item) return;
+
+    markLawyerNotificationAsRead(item.dataset.notificationId);
+});
+
+notificationList?.addEventListener("keydown", event => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+
+    const item = event.target.closest("[data-notification-id]");
+
+    if (!item) return;
+
+    event.preventDefault();
+
+    markLawyerNotificationAsRead(item.dataset.notificationId);
+});
+
+markAllReadButton?.addEventListener(
+    "click",
+    markAllLawyerNotificationsAsRead
+);
+
+document.addEventListener("click", event => {
+    if (
+        notificationDropdown &&
+        notificationButton &&
+        !event.target.closest(".notification-wrapper")
+    ) {
+        notificationDropdown.hidden = true;
+
+        notificationButton.setAttribute(
+            "aria-expanded",
+            "false"
+        );
+    }
+});
 
 
 // ============================================
-// LOAD CONVERSATIONS
-//
-// Expected collection: conversations
-// Expected fields:
-// lawyerId, clientId, clientName, lastMessage,
-// updatedAt
-// Messages live in conversations/{id}/messages
+// CLIENT CONVERSATIONS
 // ============================================
+
 function getLawyerUnreadCount() {
-                return conversations.reduce((total, conversation) => {
-                    return total + (Number(conversation.lawyerUnreadCount) || 0);
-                }, 0);
-            }
-function listenForLawyerConversations() {
+    return conversations.reduce((total, conversation) => {
+        return total +
+            (Number(conversation.lawyerUnreadCount) || 0);
+    }, 0);
+}
 
+function listenForLawyerConversations() {
     if (unsubscribeConversations) {
         unsubscribeConversations();
     }
@@ -2452,7 +2834,6 @@ function listenForLawyerConversations() {
         conversationQuery,
 
         snapshot => {
-
             conversations = snapshot.docs.map(item => ({
                 id: item.id,
                 ...item.data()
@@ -2461,8 +2842,6 @@ function listenForLawyerConversations() {
             conversations.sort((a, b) => {
                 return toMillis(b.updatedAt) - toMillis(a.updatedAt);
             });
-
-            
 
             renderConversations();
             updateStatistics();
@@ -2491,7 +2870,7 @@ function renderConversations() {
         return;
     }
 
-    const items = conversations.map((conversation) => {
+    const items = conversations.map(conversation => {
         const button = element(
             "button",
             `conversation-item ${conversation.id === selectedConversationId ? "selected" : ""}`
@@ -2499,30 +2878,30 @@ function renderConversations() {
 
         button.type = "button";
 
-        // Group conversation details together.
         const info = element("div", "conversation-info");
 
-        info.appendChild(element(
-            "strong",
-            "",
-            conversation.clientName || "HakiLink client"
-        ));
+        info.appendChild(
+            element(
+                "strong",
+                "",
+                conversation.clientName || "HakiLink client"
+            )
+        );
 
-        info.appendChild(element(
-            "span",
-            "",
-            conversation.lastMessage || "No messages yet"
-        ));
+        info.appendChild(
+            element(
+                "span",
+                "",
+                conversation.lastMessage || "No messages yet"
+            )
+        );
 
-        info.appendChild(element(
-            "p",
-            "",
-            formatDate(conversation.updatedAt)
-        ));
+        info.appendChild(
+            element("p", "", formatDate(conversation.updatedAt))
+        );
 
         button.appendChild(info);
 
-        // Display unread count on the right.
         const unread = Number(conversation.lawyerUnreadCount) || 0;
 
         if (unread > 0) {
@@ -2548,53 +2927,70 @@ function renderConversations() {
 }
 
 
+// ============================================
+// SELECT CONVERSATION
+// ============================================
+
 async function selectConversation(conversation) {
     selectedConversationId = conversation.id;
-    // Mark messages as read by the lawyer.
-        try {
-            await updateDoc(
-                doc(db, "conversations", conversation.id),
-                {
-                    lawyerUnreadCount: 0
-                }
-            );
 
-            conversation.lawyerUnreadCount = 0;
-
-        } catch (error) {
-            console.error("Could not reset lawyer unread count:", error);
-        }
     const loadToken = ++conversationLoadToken;
+
+    try {
+        await updateDoc(
+            doc(db, "conversations", conversation.id),
+            { lawyerUnreadCount: 0 }
+        );
+
+        conversation.lawyerUnreadCount = 0;
+
+    } catch (error) {
+        console.error(
+            "Could not reset lawyer unread count:",
+            error
+        );
+    }
 
     renderConversations();
 
     const header = $("chatHeader");
-    header.replaceChildren();
 
-    const avatar = element(
-        "div",
-        "avatar",
-        getInitials(conversation.clientName || "Client")
-    );
+    if (header) {
+        header.replaceChildren();
 
-    const details = element("div");
-    details.appendChild(element(
-        "strong",
-        "",
-        conversation.clientName || "HakiLink client"
-    ));
-    details.appendChild(element(
-        "span",
-        "",
-        "Client conversation"
-    ));
+        const avatar = element(
+            "div",
+            "avatar",
+            getInitials(conversation.clientName || "Client")
+        );
 
-    header.append(avatar, details);
+        const details = element("div");
 
-    $("messageInput").disabled = false;
-    $("sendMessageButton").disabled = false;
+        details.appendChild(
+            element(
+                "strong",
+                "",
+                conversation.clientName || "HakiLink client"
+            )
+        );
+
+        details.appendChild(
+            element("span", "", "Client conversation")
+        );
+
+        header.append(avatar, details);
+    }
+
+    if ($("messageInput")) {
+        $("messageInput").disabled = false;
+    }
+
+    if ($("sendMessageButton")) {
+        $("sendMessageButton").disabled = false;
+    }
 
     const container = $("messagesList");
+
     showEmpty(container, "Loading messages...");
 
     try {
@@ -2612,19 +3008,22 @@ async function selectConversation(conversation) {
 
         if (loadToken !== conversationLoadToken) return;
 
-        const messages = snapshot.docs.map((item) => ({
+        const messages = snapshot.docs.map(item => ({
             id: item.id,
             ...item.data()
         }));
 
         if (!messages.length) {
-            showEmpty(container, "No messages in this conversation yet.");
+            showEmpty(
+                container,
+                "No messages in this conversation yet."
+            );
             return;
         }
 
         container.replaceChildren();
 
-        messages.forEach((message) => {
+        messages.forEach(message => {
             const mine = message.senderId === currentUser.uid;
 
             const bubble = element(
@@ -2637,7 +3036,11 @@ async function selectConversation(conversation) {
             );
 
             bubble.appendChild(
-                element("span", "message-meta", formatDate(message.createdAt))
+                element(
+                    "span",
+                    "message-meta",
+                    formatDate(message.createdAt)
+                )
             );
 
             container.appendChild(bubble);
@@ -2662,11 +3065,14 @@ async function selectConversation(conversation) {
 // SEND MESSAGE
 // ============================================
 
-messageForm?.addEventListener("submit", async (event) => {
+messageForm?.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!currentUser || !selectedConversationId) {
-        showMessage("Select a client conversation first.", "info");
+        showMessage(
+            "Select a client conversation first.",
+            "info"
+        );
         return;
     }
 
@@ -2685,9 +3091,6 @@ messageForm?.addEventListener("submit", async (event) => {
     sendButton.disabled = true;
 
     try {
-        // STEP 1: Save the actual message.
-        console.log("Step 1: Saving message...");
-
         await addDoc(
             collection(
                 db,
@@ -2701,7 +3104,7 @@ messageForm?.addEventListener("submit", async (event) => {
                 createdAt: serverTimestamp()
             }
         );
-        // Display the sent message immediately in the lawyer's chat.
+
         const container = $("messagesList");
 
         const bubble = element(
@@ -2709,23 +3112,18 @@ messageForm?.addEventListener("submit", async (event) => {
             "message-bubble mine"
         );
 
-        bubble.appendChild(
-            element("div", "", text)
-        );
+        bubble.appendChild(element("div", "", text));
 
         bubble.appendChild(
-            element("span", "message-meta", formatDate(new Date()))
+            element(
+                "span",
+                "message-meta",
+                formatDate(new Date())
+            )
         );
 
         container.appendChild(bubble);
-
-        // Scroll to the latest message.
         container.scrollTop = container.scrollHeight;
-
-        console.log("Step 1 successful: Message saved.");
-
-        // STEP 2: Update conversation and unread count.
-        console.log("Step 2: Updating conversation...");
 
         await updateDoc(
             doc(db, "conversations", conversation.id),
@@ -2736,15 +3134,11 @@ messageForm?.addEventListener("submit", async (event) => {
             }
         );
 
-        console.log("Step 2 successful: Conversation updated.");
-
         input.value = "";
         resizeMessageInput();
 
     } catch (error) {
         console.error("Message operation failed:", error);
-        console.error("Error code:", error.code);
-        console.error("Error message:", error.message);
 
         showMessage(
             "A message operation failed. Check the console for details.",
@@ -2763,12 +3157,12 @@ messageForm?.addEventListener("submit", async (event) => {
 
 function updateStatistics() {
     const pendingCount = requests.filter(
-        (request) => normaliseStatus(request.status) === "pending"
+        request => normaliseStatus(request.status) === "pending"
     ).length;
 
     const now = Date.now();
 
-    const upcomingCount = appointments.filter((appointment) => {
+    const upcomingCount = appointments.filter(appointment => {
         return toMillis(appointment.dateTime) >= now &&
             !["cancelled", "completed"].includes(
                 normaliseStatus(appointment.status)
@@ -2794,9 +3188,15 @@ logoutButton?.addEventListener("click", async () => {
     try {
         await signOut(auth);
         window.location.replace("../pages/login.html");
+
     } catch (error) {
         console.error("Logout failed:", error);
-        showMessage("Unable to sign out. Please try again.", "error");
+
+        showMessage(
+            "Unable to sign out. Please try again.",
+            "error"
+        );
+
         logoutButton.disabled = false;
     }
 });
@@ -2806,19 +3206,16 @@ logoutButton?.addEventListener("click", async () => {
 // AUTHENTICATION AND INITIALISATION
 // ============================================
 
-
-// ============================================
-// AUTHENTICATION AND INITIALISATION
-// ============================================
-
-onAuthStateChanged(auth, async (user) => {
-
+onAuthStateChanged(auth, async user => {
     if (!user) {
-
-        // Stop notification listener when logged out.
         if (unsubscribeNotifications) {
             unsubscribeNotifications();
             unsubscribeNotifications = null;
+        }
+
+        if (unsubscribeConversations) {
+            unsubscribeConversations();
+            unsubscribeConversations = null;
         }
 
         lawyerNotifications = [];
@@ -2831,24 +3228,24 @@ onAuthStateChanged(auth, async (user) => {
     currentUser = user;
 
     try {
-
         await loadProfile(user);
 
-        // Start real-time lawyer notifications.
         listenForLawyerNotifications(user);
 
-        // Load dashboard sections independently.
         await Promise.allSettled([
             loadRequests(),
             loadAppointments(),
-            listenForLawyerConversations(),
+            Promise.resolve().then(() => listenForLawyerConversations()),
             loadPublicFirms(),
-            loadMyApplications()
+            loadMyApplications(),
+            loadLawyerVerification()
         ]);
 
     } catch (error) {
-
-        console.error("Dashboard initialisation failed:", error);
+        console.error(
+            "Dashboard initialisation failed:",
+            error
+        );
 
         showMessage(
             error.message || "Unable to load your lawyer dashboard.",
@@ -2856,4 +3253,3 @@ onAuthStateChanged(auth, async (user) => {
         );
     }
 });
-
