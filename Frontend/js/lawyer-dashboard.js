@@ -363,8 +363,16 @@ function renderVerificationStatus(status, rejectionReason = "") {
     }
 
     if (navStatusElement) {
-        navStatusElement.textContent = verificationStatusLabel(status);
-        navStatusElement.className = `verification-nav-status ${status}`;
+    const navLabels = {
+        draft: "Draft",
+        pending: "Pending",
+        verified: "Verified",
+        rejected: "Rejected",
+        withdrawn: "Withdrawn"
+    };
+
+    navStatusElement.textContent = navLabels[status] || "Draft";
+    navStatusElement.className = `verification-nav-status ${status}`;
     }
 
     if (messageElement) {
@@ -863,15 +871,7 @@ if (verificationForm) {
                 "success"
             );
 
-            renderVerificationStatus(
-                lawyerVerification.status,
-                lawyerVerification.rejectionReason || ""
-            );
-
-            showMessage(
-                "Your verification application has been submitted successfully.",
-                "success"
-            );
+           
 
         } catch (error) {
             console.error("Verification submission error:", error);
