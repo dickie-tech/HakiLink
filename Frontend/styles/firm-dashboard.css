@@ -1226,3 +1226,324 @@ button {
         transition-duration: 0.01ms !important;
     }
 }
+/* =========================================
+   FIRM VERIFICATION
+========================================= */
+
+.verification-nav-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 55px;
+    padding: 4px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.verification-nav-status.draft {
+    background: #E9EDF2;
+    color: #66788A;
+}
+
+.verification-nav-status.pending {
+    background: rgba(217, 169, 40, 0.15);
+    color: #B18413;
+}
+
+.verification-nav-status.verified {
+    background: #E2F4E9;
+    color: #21834B;
+}
+
+.verification-nav-status.rejected {
+    background: #FDE8E7;
+    color: #C0392B;
+}
+
+.verification-nav-status.withdrawn {
+    background: #EDF0F3;
+    color: #66788A;
+}
+
+.verification-status-container {
+    margin-top: 20px;
+    padding: 20px;
+    background: #F5F7FA;
+    border: 1px solid #DCE3EA;
+    border-radius: 10px;
+}
+
+.verification-status-container h3 {
+    color: #0B2D52;
+    margin-top: 0;
+}
+
+.verification-status {
+    display: inline-block;
+    padding: 7px 13px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.verification-status.draft {
+    background: #E9EDF2;
+    color: #66788A;
+}
+
+.verification-status.pending {
+    background: #FFF3CD;
+    color: #856404;
+}
+
+.verification-status.verified {
+    background: #D1FADF;
+    color: #027A48;
+}
+
+.verification-status.rejected {
+    background: #FEE4E2;
+    color: #B42318;
+}
+
+.verification-status.withdrawn {
+    background: #EAECF0;
+    color: #475467;
+}
+
+.verification-intro h3 {
+    color: #0B2D52;
+}
+
+.verification-intro p,
+.verification-status-container p {
+    color: #66788A;
+    line-height: 1.7;
+}
+
+/* =========================================
+   FIRM VERIFICATION FORM
+========================================= */
+
+.firm-verification-panel {
+    max-width: 1000px;
+    margin-bottom: 25px;
+}
+
+.firm-verification-introduction {
+    margin-bottom: 25px;
+}
+
+.firm-verification-introduction h3,
+.firm-verification-upload-section h3 {
+    color: #0B2D52;
+    margin-bottom: 8px;
+}
+
+.firm-verification-introduction p,
+.firm-verification-upload-section > p {
+    color: #66788A;
+    line-height: 1.7;
+}
+
+.firm-verification-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.firm-verification-grid .form-group,
+.firm-verification-upload-section .form-group {
+    margin-bottom: 18px;
+}
+
+.firm-verification-grid .full-width {
+    grid-column: 1 / -1;
+}
+
+.firm-verification-grid label,
+.firm-verification-upload-section label {
+    display: block;
+    margin-bottom: 8px;
+    color: #10243A;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.firm-verification-grid input,
+.firm-verification-grid select,
+.firm-verification-grid textarea,
+.firm-verification-upload-section input,
+.firm-verification-upload-section select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #DCE3EA;
+    border-radius: 7px;
+    background: #FFFFFF;
+    color: #10243A;
+    font-family: inherit;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+
+.firm-verification-grid textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.firm-verification-grid input:focus,
+.firm-verification-grid select:focus,
+.firm-verification-grid textarea:focus,
+.firm-verification-upload-section input:focus,
+.firm-verification-upload-section select:focus {
+    outline: none;
+    border-color: #D9A928;
+    box-shadow: 0 0 0 2px rgba(217, 169, 40, 0.12);
+}
+
+.firm-verification-grid input:disabled,
+.firm-verification-grid select:disabled,
+.firm-verification-grid textarea:disabled,
+.firm-verification-upload-section input:disabled,
+.firm-verification-upload-section select:disabled {
+    background: #F5F7FA;
+    cursor: not-allowed;
+}
+
+.firm-verification-upload-section {
+    border-top: 1px solid #DCE3EA;
+    margin-top: 30px;
+    padding-top: 25px;
+}
+
+.firm-verification-button {
+    background: #0B2D52;
+    color: #FFFFFF;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 7px;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.firm-verification-button:hover {
+    background: #061F36;
+}
+
+.firm-verification-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.firm-verification-button.secondary {
+    background: #FFFFFF;
+    color: #0B2D52;
+    border: 1px solid #0B2D52;
+}
+
+.firm-verification-button.secondary:hover {
+    background: #F5F7FA;
+}
+
+.firm-verification-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 25px;
+}
+
+.firm-verification-document-list {
+    margin-top: 25px;
+    padding: 18px;
+    background: #F5F7FA;
+    border-radius: 9px;
+}
+
+.firm-verification-document-list h4 {
+    margin: 0 0 15px;
+    color: #0B2D52;
+}
+
+.firm-verification-document {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 0;
+    border-bottom: 1px solid #DCE3EA;
+}
+
+.firm-verification-document:last-child {
+    border-bottom: none;
+}
+
+.firm-verification-document strong,
+.firm-verification-document small {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.firm-verification-document strong {
+    color: #10243A;
+    font-size: 14px;
+}
+
+.firm-verification-document small {
+    color: #66788A;
+    margin-top: 5px;
+}
+
+.document-uploaded-label {
+    color: #027A48;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.verification-empty-documents {
+    color: #66788A;
+    font-size: 14px;
+}
+
+.firm-registration-document-status {
+    margin-top: 15px;
+    font-size: 13px;
+    color: #66788A;
+}
+
+.firm-verification-readonly {
+    margin-top: 25px;
+    padding: 16px;
+    background: #F5F7FA;
+    border-left: 4px solid #D9A928;
+    border-radius: 5px;
+    color: #10243A;
+}
+
+@media (max-width: 650px) {
+    .firm-verification-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .firm-verification-grid .full-width {
+        grid-column: auto;
+    }
+
+    .firm-verification-actions {
+        flex-direction: column;
+    }
+
+    .firm-verification-actions button {
+        width: 100%;
+    }
+
+    .firm-verification-document {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

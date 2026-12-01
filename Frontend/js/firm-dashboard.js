@@ -1,4 +1,4 @@
-
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { auth, db } from "./firebase.js";
 
 import {
@@ -17,6 +17,38 @@ import {
     where,
     writeBatch
 } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+/* =========================================
+   SUPABASE CONFIGURATION
+========================================= */
+
+const SUPABASE_URL = "https://uwzuzdvidkllbsolmhdv.supabase.co";
+
+const SUPABASE_PUBLISHABLE_KEY =
+    "sb_publishable_2Or4n0jwCAlRpSVSDAi2Q_4rn2fe5Y";
+
+const supabase = createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+);
+
+const FIRM_STORAGE_BUCKET = "lawyer-qualification-documents";
+
+const FIRM_MAX_FILE_SIZE = 5 * 1024 * 1024;
+const FIRM_MAX_DOCUMENTS = 10;
+
+const FIRM_DOCUMENT_TYPES = {
+    certificate_of_incorporation: "Certificate of Incorporation",
+    business_registration_certificate: "Business Registration Certificate",
+    firm_registration_document: "Firm Registration Document",
+    professional_registration_document: "Professional Registration Document",
+    other: "Other Supporting Document"
+};
+
+const FIRM_REGISTRATION_DOCUMENT_TYPES = [
+    "certificate_of_incorporation",
+    "business_registration_certificate",
+    "firm_registration_document"
+];
 
 
 /* =========================================
@@ -48,6 +80,21 @@ const acceptedApplications = document.getElementById("acceptedApplications");
 const refreshApplicationsButton = document.getElementById(
     "refreshApplicationsButton"
 );
+const firmVerificationContent = document.getElementById(
+    "firmVerificationContent"
+);
+
+const firmVerificationStatus = document.getElementById(
+    "firmVerificationStatus"
+);
+
+const firmVerificationStatusMessage = document.getElementById(
+    "firmVerificationStatusMessage"
+);
+
+const firmVerificationNavStatus = document.getElementById(
+    "firmVerificationNavStatus"
+);
 
 
 /* =========================================
@@ -58,6 +105,11 @@ let currentUser = null;
 let currentFirmData = null;
 let firmApplications = [];
 let isReviewingApplication = false;
+let firmVerificationData = null;
+let firmVerificationDocuments = [];
+let isUploadingFirmDocument = false;
+let isSavingFirmVerification = false;
+let isSubmittingFirmVerification = false;
 
 
 /* =========================================
@@ -198,8 +250,11 @@ async function loadFirmProfile(user) {
 
         console.log("Firm account loaded:", firmData);
 
-        await loadPublicFirmProfile();
-        await loadFirmApplications();
+        await Promise.all([
+            loadPublicFirmProfile(),
+            loadFirmApplications(),
+            loadFirmVerification()
+        ]);
 
     } catch (error) {
         console.error("Error loading firm account:", error);
@@ -229,6 +284,888 @@ function updateFirmIdentity(firmName) {
     }
 
     document.title = `${firmName} | HakiLink Dashboard`;
+}
+
+/* =========================================
+   FIRM VERIFICATION API HELPER
+========================================= */
+
+async function firmVerificationApi(endpoint, body = {}, method = "POST") {
+    if (!currentUser) {
+        throw new Error("Please log in again.");
+    }
+
+    const token = await currentUser.getIdToken();
+
+    const options = {
+        method,
+        headers: {
+            Authorization: `Bearer ${token}`
+        }
+    };
+
+    if (method !== "GET") {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(`/api/${endpoint}`, options);
+    const responseText = await response.text();
+
+    let result = {};
+
+    try {
+        result = responseText ? JSON.parse(responseText) : {};
+    } catch {
+        result = { raw: responseText };
+    }
+
+    if (!response.ok) {
+        console.error("Firm verification API error:", {
+            endpoint,
+            status: response.status,
+            response: result
+        });
+
+        throw new Error(
+            result.message ||
+            result.error ||
+            `Request failed with status ${response.status}`
+        );
+    }
+
+    return result;
+}
+
+
+/* =========================================
+   LOAD FIRM VERIFICATION
+========================================= */
+
+async function loadFirmVerification() {
+    if (!currentUser || !firmVerificationContent) return;
+
+    firmVerificationContent.innerHTML = `
+        <div class="dashboard-panel">
+            <p>Loading firm verification application...</p>
+        </div>
+    `;
+
+    try {
+        let result = await firmVerificationApi(
+            "get-firm-verification",
+            {},
+            "GET"
+        );
+
+        if (!result.exists) {
+            await firmVerificationApi(
+                "create-firm-verification-draft"
+            );
+
+            result = await firmVerificationApi(
+                "get-firm-verification",
+                {},
+                "GET"
+            );
+        }
+
+        firmVerificationData = result.verification || result.data || null;
+
+        if (!firmVerificationData) {
+            throw new Error(
+                "The verification application could not be loaded."
+            );
+        }
+
+        firmVerificationDocuments = Array.isArray(
+            firmVerificationData.documents
+        )
+            ? firmVerificationData.documents
+            : [];
+
+        updateFirmVerificationStatus();
+        renderFirmVerificationForm();
+
+    } catch (error) {
+        console.error("Error loading firm verification:", error);
+
+        firmVerificationContent.innerHTML = `
+            <div class="dashboard-panel">
+                <h3>Unable to Load Verification</h3>
+                <p>
+                    ${escapeApplicationHTML(error.message)}
+                </p>
+                <button
+                    type="button"
+                    class="firm-verification-button"
+                    id="retryFirmVerificationButton"
+                >
+                    Try Again
+                </button>
+            </div>
+        `;
+
+        document.getElementById("retryFirmVerificationButton")
+            ?.addEventListener("click", loadFirmVerification);
+
+        showToast("Could not load firm verification.");
+    }
+}
+
+
+/* =========================================
+   UPDATE VERIFICATION STATUS DISPLAY
+========================================= */
+
+function updateFirmVerificationStatus() {
+    const status = firmVerificationData?.status || "draft";
+
+    const statusLabels = {
+        draft: "Draft",
+        pending: "Under Review",
+        verified: "Verified",
+        rejected: "Rejected",
+        withdrawn: "Withdrawn"
+    };
+
+    const statusMessages = {
+        draft: "Complete your firm details and upload a registration document before submitting.",
+        pending: "Your application has been submitted and is awaiting administrator review.",
+        verified: "Your law firm has successfully completed professional verification.",
+        rejected: "Your application was not approved. Review the administrator's feedback.",
+        withdrawn: "This application has been withdrawn."
+    };
+
+    const safeStatus = Object.hasOwn(statusLabels, status)
+        ? status
+        : "draft";
+
+    if (firmVerificationStatus) {
+        firmVerificationStatus.textContent = statusLabels[safeStatus];
+        firmVerificationStatus.className =
+            `verification-status ${safeStatus}`;
+    }
+
+    if (firmVerificationStatusMessage) {
+        const rejectionReason =
+            safeStatus === "rejected" &&
+            firmVerificationData?.rejectionReason
+                ? ` Administrator feedback: ${escapeApplicationHTML(
+                    firmVerificationData.rejectionReason
+                )}`
+                : "";
+
+        firmVerificationStatusMessage.textContent =
+            statusMessages[safeStatus] + rejectionReason;
+    }
+
+    if (firmVerificationNavStatus) {
+        firmVerificationNavStatus.textContent =
+            statusLabels[safeStatus];
+
+        firmVerificationNavStatus.className =
+            `verification-nav-status ${safeStatus}`;
+    }
+}
+
+/* =========================================
+   RENDER FIRM VERIFICATION FORM
+========================================= */
+
+function renderFirmVerificationForm() {
+    if (!firmVerificationContent || !firmVerificationData) return;
+
+    const status = firmVerificationData.status || "draft";
+
+    const isEditable = status === "draft";
+
+    const documents = firmVerificationDocuments;
+
+    const registrationDocumentUploaded = documents.some(document =>
+        FIRM_REGISTRATION_DOCUMENT_TYPES.includes(
+            document.documentType
+        )
+    );
+
+    const value = field => escapeApplicationHTML(
+        firmVerificationData[field] || ""
+    );
+
+    const documentsHTML = documents.length
+        ? documents.map((document, index) => `
+            <div class="firm-verification-document">
+                <div>
+                    <strong>
+                        ${escapeApplicationHTML(
+                            document.fileName || "Uploaded document"
+                        )}
+                    </strong>
+                    <small>
+                        ${escapeApplicationHTML(
+                            FIRM_DOCUMENT_TYPES[document.documentType] ||
+                            "Supporting document"
+                        )}
+                    </small>
+                </div>
+                <span class="document-uploaded-label">Uploaded</span>
+            </div>
+        `).join("")
+        : `
+            <p class="verification-empty-documents">
+                No documents uploaded yet.
+            </p>
+        `;
+
+    firmVerificationContent.innerHTML = `
+        <div class="dashboard-panel firm-verification-panel">
+
+            <div class="firm-verification-introduction">
+                <h3>Firm Registration Information</h3>
+                <p>
+                    Provide your official registration information.
+                    Ensure that the details match your supporting documents.
+                </p>
+            </div>
+
+            <form id="firmVerificationForm">
+
+                <div class="firm-verification-grid">
+
+                    <div class="form-group">
+                        <label for="verificationFirmName">
+                            Firm Name *
+                        </label>
+                        <input
+                            id="verificationFirmName"
+                            name="firmName"
+                            type="text"
+                            maxlength="150"
+                            value="${value("firmName")}"
+                            required
+                            ${!isEditable ? "disabled" : ""}
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="verificationRegisteredName">
+                            Registered Legal Name *
+                        </label>
+                        <input
+                            id="verificationRegisteredName"
+                            name="registeredName"
+                            type="text"
+                            maxlength="200"
+                            value="${value("registeredName")}"
+                            required
+                            ${!isEditable ? "disabled" : ""}
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="verificationRegistrationNumber">
+                            Registration Number *
+                        </label>
+                        <input
+                            id="verificationRegistrationNumber"
+                            name="registrationNumber"
+                            type="text"
+                            maxlength="100"
+                            value="${value("registrationNumber")}"
+                            required
+                            ${!isEditable ? "disabled" : ""}
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="verificationRegistrationType">
+                            Registration Type *
+                        </label>
+                        <select
+                            id="verificationRegistrationType"
+                            name="registrationType"
+                            required
+                            ${!isEditable ? "disabled" : ""}
+                        >
+                            <option value="">Select registration type</option>
+                            ${[
+                                "Limited Liability Partnership",
+                                "Partnership",
+                                "Business Name",
+                                "Company",
+                                "Other"
+                            ].map(type => `
+                                <option
+                                    value="${type}"
+                                    ${firmVerificationData.registrationType === type
+                                        ? "selected"
+                                        : ""}
+                                >
+                                    ${type}
+                                </option>
+                            `).join("")}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="verificationRegistrationDate">
+                            Registration Date
+                        </label>
+                        <input
+                            id="verificationRegistrationDate"
+                            name="registrationDate"
+                            type="date"
+                            value="${value("registrationDate")}"
+                            ${!isEditable ? "disabled" : ""}
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="verificationLocation">
+                            Town / County *
+                        </label>
+                        <input
+                            id="verificationLocation"
+                            name="location"
+                            type="text"
+                            maxlength="150"
+                            value="${value("location")}"
+                            required
+                            ${!isEditable ? "disabled" : ""}
+                        >
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="verificationPhysicalAddress">
+                            Physical Address *
+                        </label>
+                        <input
+                            id="verificationPhysicalAddress"
+                            name="physicalAddress"
+                            type="text"
+                            maxlength="300"
+                            value="${value("physicalAddress")}"
+                            required
+                            ${!isEditable ? "disabled" : ""}
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="verificationContactEmail">
+                            Official Contact Email *
+                        </label>
+                        <input
+                            id="verificationContactEmail"
+                            name="contactEmail"
+                            type="email"
+                            maxlength="150"
+                            value="${value("contactEmail")}"
+                            required
+                            ${!isEditable ? "disabled" : ""}
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="verificationContactPhone">
+                            Contact Phone *
+                        </label>
+                        <input
+                            id="verificationContactPhone"
+                            name="contactPhone"
+                            type="tel"
+                            maxlength="40"
+                            value="${value("contactPhone")}"
+                            required
+                            ${!isEditable ? "disabled" : ""}
+                        >
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="verificationNotes">
+                            Additional Information
+                        </label>
+                        <textarea
+                            id="verificationNotes"
+                            name="notes"
+                            maxlength="2000"
+                            ${!isEditable ? "disabled" : ""}
+                        >${value("notes")}</textarea>
+                    </div>
+
+                </div>
+
+                <div class="firm-verification-upload-section">
+
+                    <h3>Supporting Documents</h3>
+
+                    <p>
+                        Upload at least one official firm registration
+                        document. PDF, JPG and PNG files are accepted.
+                        Maximum 5 MB per file and 10 documents in total.
+                    </p>
+
+                    <div class="form-group">
+                        <label for="firmVerificationDocumentType">
+                            Document Type
+                        </label>
+
+                        <select
+                            id="firmVerificationDocumentType"
+                            ${!isEditable ? "disabled" : ""}
+                        >
+                            <option value="certificate_of_incorporation">
+                                Certificate of Incorporation
+                            </option>
+                            <option value="business_registration_certificate">
+                                Business Registration Certificate
+                            </option>
+                            <option value="firm_registration_document">
+                                Firm Registration Document
+                            </option>
+                            <option value="professional_registration_document">
+                                Professional Registration Document
+                            </option>
+                            <option value="other">
+                                Other Supporting Document
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="firmVerificationFile">
+                            Select Document
+                        </label>
+
+                        <input
+                            id="firmVerificationFile"
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                            ${!isEditable ? "disabled" : ""}
+                        >
+                    </div>
+
+                    <button
+                        type="button"
+                        id="uploadFirmVerificationButton"
+                        class="firm-verification-button"
+                        ${!isEditable ? "disabled" : ""}
+                    >
+                        Upload Document
+                    </button>
+
+                    <div class="firm-verification-document-list">
+                        <h4>Uploaded Documents</h4>
+                        ${documentsHTML}
+                    </div>
+
+                    <p class="firm-registration-document-status">
+                        ${registrationDocumentUploaded
+                            ? "A registration document has been uploaded."
+                            : "A registration document is still required."}
+                    </p>
+
+                </div>
+
+                ${
+                    isEditable
+                        ? `
+                            <div class="firm-verification-actions">
+
+                                <button
+                                    type="button"
+                                    id="saveFirmVerificationButton"
+                                    class="firm-verification-button secondary"
+                                >
+                                    Save Draft
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    id="submitFirmVerificationButton"
+                                    class="firm-verification-button"
+                                >
+                                    Submit for Verification
+                                </button>
+
+                            </div>
+                        `
+                        : `
+                            <div class="firm-verification-readonly">
+                                <p>
+                                    Your application is currently
+                                    <strong>${escapeApplicationHTML(status)}</strong>.
+                                    Its details cannot be edited at this stage.
+                                </p>
+                            </div>
+                        `
+                }
+
+            </form>
+        </div>
+    `;
+
+    if (isEditable) {
+        document.getElementById("saveFirmVerificationButton")
+            ?.addEventListener("click", saveFirmVerificationDraft);
+
+        document.getElementById("firmVerificationForm")
+        ?.addEventListener("submit", submitFirmVerification);
+
+        document.getElementById("uploadFirmVerificationButton")
+            ?.addEventListener("click", uploadFirmVerificationDocument);
+    }
+}
+
+/* =========================================
+   COLLECT FIRM VERIFICATION FORM DATA
+========================================= */
+
+function getFirmVerificationFormData() {
+    const getValue = id =>
+        document.getElementById(id)?.value.trim() || "";
+
+    return {
+        firmName: getValue("verificationFirmName"),
+        registeredName: getValue("verificationRegisteredName"),
+        registrationNumber: getValue("verificationRegistrationNumber"),
+        registrationType: getValue("verificationRegistrationType"),
+        registrationDate: getValue("verificationRegistrationDate"),
+        location: getValue("verificationLocation"),
+        physicalAddress: getValue("verificationPhysicalAddress"),
+        contactEmail: getValue("verificationContactEmail"),
+        contactPhone: getValue("verificationContactPhone"),
+        notes: getValue("verificationNotes")
+    };
+}
+
+
+/* =========================================
+   SAVE FIRM VERIFICATION DRAFT
+========================================= */
+
+async function saveFirmVerificationDraft() {
+    if (!currentUser || isSavingFirmVerification) return;
+
+    const form = document.getElementById("firmVerificationForm");
+
+    if (!form) return;
+
+    const saveButton = document.getElementById(
+        "saveFirmVerificationButton"
+    );
+
+    const originalText = saveButton?.textContent || "Save Draft";
+
+    try {
+        isSavingFirmVerification = true;
+
+        if (saveButton) {
+            saveButton.disabled = true;
+            saveButton.textContent = "Saving...";
+        }
+
+        await firmVerificationApi(
+            "update-firm-verification-draft",
+            getFirmVerificationFormData()
+        );
+
+        const result = await firmVerificationApi(
+            "get-firm-verification",
+            {},
+            "GET"
+        );
+
+        firmVerificationData = result.verification || result.data;
+
+        if (!firmVerificationData) {
+            throw new Error("Unable to refresh your saved application.");
+        }
+
+        firmVerificationDocuments = Array.isArray(
+            firmVerificationData.documents
+        )
+            ? firmVerificationData.documents
+            : [];
+
+        updateFirmVerificationStatus();
+        renderFirmVerificationForm();
+
+        showToast("Firm verification draft saved successfully.");
+
+    } catch (error) {
+        console.error("Saving firm verification failed:", error);
+        showToast(error.message || "Unable to save your draft.");
+
+        if (saveButton) {
+            saveButton.disabled = false;
+            saveButton.textContent = originalText;
+        }
+
+    } finally {
+        isSavingFirmVerification = false;
+    }
+}
+
+
+/* =========================================
+   UPLOAD FIRM VERIFICATION DOCUMENT
+========================================= */
+
+async function uploadFirmVerificationDocument() {
+    if (!currentUser || isUploadingFirmDocument) return;
+
+    if (firmVerificationData?.status !== "draft") {
+        showToast("Documents can only be uploaded while your application is a draft.");
+        return;
+    }
+
+    const fileInput = document.getElementById(
+        "firmVerificationFile"
+    );
+
+    const typeInput = document.getElementById(
+        "firmVerificationDocumentType"
+    );
+
+    const uploadButton = document.getElementById(
+        "uploadFirmVerificationButton"
+    );
+
+    const file = fileInput?.files?.[0];
+    const documentType = typeInput?.value;
+
+    if (!file) {
+        showToast("Please select a document first.");
+        return;
+    }
+
+    if (!Object.hasOwn(FIRM_DOCUMENT_TYPES, documentType)) {
+        showToast("Please select a valid document type.");
+        return;
+    }
+
+    const allowedTypes = [
+        "application/pdf",
+        "image/jpeg",
+        "image/png"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+        showToast("Only PDF, JPG and PNG documents are allowed.");
+        return;
+    }
+
+    if (file.size === 0 || file.size > FIRM_MAX_FILE_SIZE) {
+        showToast("The file must be greater than 0 bytes and no larger than 5 MB.");
+        return;
+    }
+
+    if (firmVerificationDocuments.length >= FIRM_MAX_DOCUMENTS) {
+        showToast("You can upload a maximum of 10 documents.");
+        return;
+    }
+
+    try {
+        isUploadingFirmDocument = true;
+
+        if (uploadButton) {
+            uploadButton.disabled = true;
+            uploadButton.textContent = "Preparing upload...";
+        }
+
+        // 1. REQUEST A SIGNED UPLOAD PERMISSION
+
+        const permission = await firmVerificationApi(
+            "create-firm-verification-upload-url",
+            {
+                documentType,
+                fileName: file.name,
+                mimeType: file.type,
+                fileSize: file.size
+            }
+        );
+
+        const storagePath =
+            permission.storagePath ||
+            permission.permission?.storagePath;
+
+        const uploadToken =
+            permission.uploadToken ||
+            permission.permission?.uploadToken;
+
+        const bucket =
+            permission.bucket ||
+            permission.permission?.bucket ||
+            FIRM_STORAGE_BUCKET;
+
+        if (!storagePath || !uploadToken) {
+            throw new Error("The server did not provide a valid upload permission.");
+        }
+
+        // 2. UPLOAD DIRECTLY TO PRIVATE SUPABASE STORAGE
+
+        if (uploadButton) {
+            uploadButton.textContent = "Uploading...";
+        }
+
+        const { error: uploadError } = await supabase.storage
+            .from(bucket)
+            .uploadToSignedUrl(
+                storagePath,
+                uploadToken,
+                file
+            );
+
+        if (uploadError) {
+            throw new Error(
+                uploadError.message || "Document upload failed."
+            );
+        }
+
+        // 3. REGISTER THE DOCUMENT WITH THE BACKEND
+
+        if (uploadButton) {
+            uploadButton.textContent = "Registering document...";
+        }
+
+        await firmVerificationApi(
+            "register-firm-verification-document",
+            {
+                storagePath,
+                documentType,
+                fileName: file.name,
+                mimeType: file.type,
+                fileSize: file.size
+            }
+        );
+
+        // 4. REFRESH THE APPLICATION FROM FIRESTORE
+
+        const result = await firmVerificationApi(
+            "get-firm-verification",
+            {},
+            "GET"
+        );
+
+        firmVerificationData = result.verification || result.data;
+
+        if (!firmVerificationData) {
+            throw new Error("The uploaded document could not be refreshed.");
+        }
+
+        firmVerificationDocuments = Array.isArray(
+            firmVerificationData.documents
+        )
+            ? firmVerificationData.documents
+            : [];
+
+        updateFirmVerificationStatus();
+        renderFirmVerificationForm();
+
+        showToast("Document uploaded successfully.");
+
+    } catch (error) {
+        console.error("Firm document upload error:", error);
+
+        showToast(
+            error.message || "Unable to upload the document."
+        );
+
+        if (uploadButton) {
+            uploadButton.disabled = false;
+            uploadButton.textContent = "Upload Document";
+        }
+
+    } finally {
+        isUploadingFirmDocument = false;
+    }
+}
+
+
+/* =========================================
+   SUBMIT FIRM VERIFICATION
+========================================= */
+
+async function submitFirmVerification(event) {
+    event.preventDefault();
+
+    if (!currentUser || isSubmittingFirmVerification) return;
+
+    const form = document.getElementById("firmVerificationForm");
+
+    if (!form) return;
+
+    if (!form.reportValidity()) return;
+
+    const confirmed = confirm(
+        "Are you sure you want to submit your firm verification application? You will not be able to edit it while it is under review."
+    );
+
+    if (!confirmed) return;
+
+    const submitButton = document.getElementById(
+        "submitFirmVerificationButton"
+    );
+
+    try {
+        isSubmittingFirmVerification = true;
+
+        if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.textContent = "Submitting...";
+        }
+
+        // Save the latest form details first.
+        await firmVerificationApi(
+            "update-firm-verification-draft",
+            getFirmVerificationFormData()
+        );
+
+        // Submit the application.
+        await firmVerificationApi(
+            "submit-firm-verification",
+            getFirmVerificationFormData()
+        );
+
+        // Refresh status from the server.
+        const result = await firmVerificationApi(
+            "get-firm-verification",
+            {},
+            "GET"
+        );
+
+        firmVerificationData = result.verification || result.data;
+
+        if (!firmVerificationData) {
+            throw new Error("Your submission was received, but the status could not be refreshed. Please reload the dashboard.");
+        }
+
+        firmVerificationDocuments = Array.isArray(
+            firmVerificationData.documents
+        )
+            ? firmVerificationData.documents
+            : [];
+
+        updateFirmVerificationStatus();
+        renderFirmVerificationForm();
+
+        showToast("Your firm verification application has been submitted!");
+
+    } catch (error) {
+        console.error("Firm verification submission error:", error);
+
+        showToast(
+            error.message || "Unable to submit your verification application."
+        );
+
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = "Submit for Verification";
+        }
+
+    } finally {
+        isSubmittingFirmVerification = false;
+    }
 }
 
 
