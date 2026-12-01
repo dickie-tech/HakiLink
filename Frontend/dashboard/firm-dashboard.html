@@ -37,6 +37,13 @@
           <button class="nav-link" data-section="firm-profile">
             Firm Profile
           </button>
+          <button class="nav-link" data-section="firm-verification">
+            Firm Verification
+            <span id="firmVerificationNavStatus"
+              class="verification-nav-status draft">
+              Draft
+            </span>
+          </button>
 
           <button class="nav-link" data-section="lawyers">
             Our Lawyers
@@ -154,6 +161,48 @@
           </div>
 
           <div id="firmProfileContent"></div>
+        </section>
+        <!-- FIRM VERIFICATION -->
+        <section id="firm-verification" class="dashboard-section">
+
+          <div class="section-heading">
+            <h2>Firm Verification</h2>
+            <p>
+              Verify your law firm to establish credibility
+              and build trust with clients on HakiLink.
+            </p>
+          </div>
+
+          <div class="dashboard-panel">
+
+            <div class="verification-intro">
+              <h3>Verify Your Law Firm</h3>
+
+              <p>
+                Submit your firm's official registration details
+                and supporting documents for administrator review.
+              </p>
+            </div>
+
+            <div class="verification-status-container">
+
+              <h3>Application Status</h3>
+
+              <span id="firmVerificationStatus"
+                class="verification-status draft">
+                Not Submitted
+              </span>
+
+              <p id="firmVerificationStatusMessage">
+                Your firm has not submitted a verification application.
+              </p>
+
+            </div>
+
+          </div>
+
+          <div id="firmVerificationContent"></div>
+
         </section>
 
         <!-- LAWYERS -->
