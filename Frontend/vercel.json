@@ -1,0 +1,73 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api/create-application-draft",
+      "destination": "/api/router?endpoint=create-application-draft"
+    },
+    {
+      "source": "/api/create-firm-verification-draft",
+      "destination": "/api/router?endpoint=create-firm-verification-draft"
+    },
+    {
+      "source": "/api/create-firm-verification-upload-url",
+      "destination": "/api/router?endpoint=create-firm-verification-upload-url"
+    },
+    {
+      "source": "/api/create-upload-url",
+      "destination": "/api/router?endpoint=create-upload-url"
+    },
+    {
+      "source": "/api/create-verification-draft",
+      "destination": "/api/router?endpoint=create-verification-draft"
+    },
+    {
+      "source": "/api/create-verification-upload-url",
+      "destination": "/api/router?endpoint=create-verification-upload-url"
+    },
+    {
+      "source": "/api/delete-application-document",
+      "destination": "/api/router?endpoint=delete-application-document"
+    },
+    {
+      "source": "/api/get-firm-verification",
+      "destination": "/api/router?endpoint=get-firm-verification"
+    },
+    {
+      "source": "/api/get-lawyer-verification",
+      "destination": "/api/router?endpoint=get-lawyer-verification"
+    },
+    {
+      "source": "/api/register-application-document",
+      "destination": "/api/router?endpoint=register-application-document"
+    },
+    {
+      "source": "/api/register-firm-verification-document",
+      "destination": "/api/router?endpoint=register-firm-verification-document"
+    },
+    {
+      "source": "/api/register-verification-document",
+      "destination": "/api/router?endpoint=register-verification-document"
+    },
+    {
+      "source": "/api/review-lawyer-verification",
+      "destination": "/api/router?endpoint=review-lawyer-verification"
+    },
+    {
+      "source": "/api/submit-firm-application",
+      "destination": "/api/router?endpoint=submit-firm-application"
+    },
+    {
+      "source": "/api/submit-firm-verification",
+      "destination": "/api/router?endpoint=submit-firm-verification"
+    },
+    {
+      "source": "/api/submit-lawyer-verification",
+      "destination": "/api/router?endpoint=submit-lawyer-verification"
+    },
+    {
+      "source": "/api/update-firm-verification-draft",
+      "destination": "/api/router?endpoint=update-firm-verification-draft"
+    }
+  ]
+}
