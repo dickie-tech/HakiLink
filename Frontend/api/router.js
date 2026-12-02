@@ -1,0 +1,54 @@
+// ========================================
+// HAKILINK API ROUTER
+// Dispatches existing API endpoint URLs to their original handlers.
+// Each handler is loaded only when its endpoint is requested.
+// ========================================
+
+const handlers = {
+    "create-application-draft": () => require("./_create-application-draft.js"),
+    "create-firm-verification-draft": () => require("./_create-firm-verification-draft.js"),
+    "create-firm-verification-upload-url": () => require("./_create-firm-verification-upload-url.js"),
+    "create-upload-url": () => require("./_create-upload-url.js"),
+    "create-verification-draft": () => require("./_create-verification-draft.js"),
+    "create-verification-upload-url": () => require("./_create-verification-upload-url.js"),
+    "delete-application-document": () => require("./_delete-application-document.js"),
+    "get-firm-verification": () => require("./_get-firm-verification.js"),
+    "get-lawyer-verification": () => require("./_get-lawyer-verification.js"),
+    "register-application-document": () => require("./_register-application-document.js"),
+    "register-firm-verification-document": () => require("./_register-firm-verification-document.js"),
+    "register-verification-document": () => require("./_register-verification-document.js"),
+    "review-lawyer-verification": () => require("./_review-lawyer-verification.js"),
+    "submit-firm-application": () => require("./_submit-firm-application.js"),
+    "submit-firm-verification": () => require("./_submit-firm-verification.js"),
+    "submit-lawyer-verification": () => require("./_submit-lawyer-verification.js"),
+    "update-firm-verification-draft": () => require("./_update-firm-verification-draft.js"),
+};
+
+module.exports = async function handler(req, res) {
+    const endpointValue = req.query && req.query.endpoint;
+    const endpoint = Array.isArray(endpointValue)
+        ? endpointValue[0]
+        : endpointValue;
+
+    if (
+        typeof endpoint !== "string" ||
+        !Object.prototype.hasOwnProperty.call(handlers, endpoint)
+    ) {
+        return res.status(404).json({
+            success: false,
+            message: "API endpoint not found."
+        });
+    }
+
+    try {
+        const endpointHandler = handlers[endpoint]();
+        return await endpointHandler(req, res);
+    } catch (error) {
+        console.error("HakiLink API router error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "An unexpected server error occurred."
+        });
+    }
+};
