@@ -556,3 +556,114 @@ body {
     opacity: 0.5;
     cursor: not-allowed;
 }
+/* ========================================
+   USER MANAGEMENT
+======================================== */
+
+.user-filters {
+    display: flex;
+    gap: 12px;
+    margin: 20px 0;
+    flex-wrap: wrap;
+}
+
+.user-filters input,
+.user-filters select {
+    padding: 12px;
+    border: 1px solid #DCE3EA;
+    border-radius: 7px;
+    font: inherit;
+    background: #fff;
+}
+
+.user-filters input {
+    flex: 1;
+    min-width: 220px;
+}
+
+.table-responsive {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.users-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 750px;
+}
+
+.users-table th,
+.users-table td {
+    padding: 15px;
+    text-align: left;
+    border-bottom: 1px solid #DCE3EA;
+}
+
+.users-table th {
+    background: #F5F7FA;
+    color: #10243A;
+    font-size: 13px;
+}
+
+.users-table td {
+    font-size: 14px;
+}
+
+.user-email {
+    display: block;
+    margin-top: 5px;
+    color: #66788A;
+}
+
+.account-status {
+    display: inline-block;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.account-status.active {
+    background: #E5F5EA;
+    color: #18743A;
+}
+
+.account-status.suspended {
+    background: #FCE8E8;
+    color: #A52A2A;
+}
+
+.suspend-user-button,
+.reactivate-user-button {
+    padding: 8px 13px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.suspend-user-button {
+    background: #FCE8E8;
+    color: #A52A2A;
+}
+
+.reactivate-user-button {
+    background: #E5F5EA;
+    color: #18743A;
+}
+
+.suspend-user-button:hover,
+.reactivate-user-button:hover {
+    opacity: 0.8;
+}
+
+@media (max-width: 600px) {
+    .user-filters {
+        flex-direction: column;
+    }
+
+    .user-filters input,
+    .user-filters select {
+        width: 100%;
+    }
+}
