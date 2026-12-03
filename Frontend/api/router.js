@@ -24,6 +24,8 @@ const handlers = {
     "submit-firm-verification": () => require("./_submit-firm-verification.js"),
     "submit-lawyer-verification": () => require("./_submit-lawyer-verification.js"),
     "update-firm-verification-draft": () => require("./_update-firm-verification-draft.js"),
+    "create-admin-verification-document-url": () =>
+    require("./_create-admin-verification-document-url.js"),
     
 };
 
