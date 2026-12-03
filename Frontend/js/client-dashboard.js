@@ -519,23 +519,27 @@ async function loadClientProfile(user) {
 // LOAD LAWYERS FROM FIRESTORE
 // ============================================
 
-async function loadLawyers() {
-    if (!lawyersGrid) {
-        return;
-    }
 
-    lawyersGrid.textContent = "Loading lawyers...";
+async function loadLawyers() {
+    if (!lawyersGrid) return;
+
+    lawyersGrid.textContent = "Loading verified lawyers...";
 
     try {
-        const lawyersCollection = collection(db, "publicLawyers");
-        const snapshot = await getDocs(lawyersCollection);
+        const lawyersQuery = query(
+            collection(db, "publicLawyers"),
+            where("isVerified", "==", true),
+            where("verificationStatus", "==", "verified")
+        );
+
+        const snapshot = await getDocs(lawyersQuery);
 
         lawyers = snapshot.docs
-            .map((document) => ({
+            .map(document => ({
                 id: document.id,
                 ...document.data()
             }))
-            .filter((lawyer) =>
+            .filter(lawyer =>
                 typeof lawyer.fullName === "string" &&
                 typeof lawyer.practiceArea === "string"
             );
@@ -543,22 +547,22 @@ async function loadLawyers() {
         renderLawyers();
 
     } catch (error) {
-        console.error("Error loading lawyers:", error);
+        console.error("Error loading verified lawyers:", error);
 
         lawyersGrid.textContent =
-            "We couldn't load lawyers right now. Please try again later.";
+            "We couldn't load verified lawyers right now. Please try again later.";
     }
 }
+
 
 
 // ============================================
 // DISPLAY LAWYER CARDS
 // ============================================
 
+
 function renderLawyers() {
-    if (!lawyersGrid) {
-        return;
-    }
+    if (!lawyersGrid) return;
 
     const searchTerm = lawyerSearch
         ? lawyerSearch.value.trim().toLowerCase()
@@ -580,16 +584,11 @@ function renderLawyers() {
             !selectedPractice ||
             selectedPractice === area;
 
-        // Do not show the current client as a lawyer.
         const isNotCurrentClient =
             !currentClient ||
             lawyer.id !== currentClient.uid;
 
-        return (
-            matchesSearch &&
-            matchesPractice &&
-            isNotCurrentClient
-        );
+        return matchesSearch && matchesPractice && isNotCurrentClient;
     });
 
     lawyersGrid.replaceChildren();
@@ -599,7 +598,7 @@ function renderLawyers() {
             "p",
             "lawyers-empty",
             lawyers.length === 0
-                ? "No lawyers are listed yet. Please check back soon."
+                ? "No verified lawyers are listed yet. Please check back soon."
                 : "No lawyers match your search. Try another name or practice area."
         );
 
@@ -628,13 +627,37 @@ function renderLawyers() {
             lawyer.practiceArea
         );
 
+        // Genuine rating information from publicLawyers.
+        const ratingAverage = Number(lawyer.ratingAverage) || 0;
+        const ratingCount = Number(lawyer.ratingCount) || 0;
+
+        const ratingElement = createElement(
+            "p",
+            "lawyer-rating"
+        );
+
+        if (ratingCount > 0) {
+            const roundedStars = Math.round(
+                Math.max(0, Math.min(5, ratingAverage))
+            );
+
+            const stars = "★".repeat(roundedStars) +
+                "☆".repeat(5 - roundedStars);
+
+            ratingElement.textContent =
+                `${stars} ${ratingAverage.toFixed(1)}/5 (${ratingCount} ${
+                    ratingCount === 1 ? "review" : "reviews"
+                })`;
+        } else {
+            ratingElement.textContent = "No ratings yet";
+        }
+
         const description = createElement(
             "p",
             "lawyer-description",
-            "Legal professional listed on HakiLink."
+            "Verified legal professional listed on HakiLink."
         );
 
-                
         const requestButton = createElement(
             "button",
             "request-consultation-button",
@@ -659,17 +682,11 @@ function renderLawyers() {
             startConversationWithLawyer(lawyer);
         });
 
-
-        requestButton.type = "button";
-
-        requestButton.addEventListener("click", () => {
-            openConsultationModal(lawyer);
-        });
-
         card.append(
             avatar,
             name,
             specialty,
+            ratingElement,
             description,
             requestButton,
             messageButton
@@ -678,6 +695,7 @@ function renderLawyers() {
         lawyersGrid.appendChild(card);
     });
 }
+
 
 
 // ============================================
@@ -1129,6 +1147,7 @@ document.querySelectorAll(".sidebar-nav a").forEach((link) => {
     });
 });
 
+
 async function loadClientAppointments(user) {
     const appointmentsList = document.getElementById("clientAppointmentsList");
     const appointmentCount = document.getElementById("appointmentNavCount");
@@ -1189,7 +1208,8 @@ async function loadClientAppointments(user) {
             card.className = "appointment-card";
 
             const title = document.createElement("h3");
-            title.textContent = appointment.title || "Client consultation";
+            title.textContent =
+                appointment.title || "Client consultation";
 
             const lawyerName = document.createElement("p");
             lawyerName.textContent =
@@ -1203,6 +1223,146 @@ async function loadClientAppointments(user) {
                 `Status: ${appointment.status || "Scheduled"}`;
 
             card.append(title, lawyerName, date, status);
+
+            // Show review confirmation if already reviewed.
+            if (appointment.reviewSubmitted === true) {
+                const reviewedMessage = document.createElement("p");
+                reviewedMessage.className = "review-submitted-message";
+                reviewedMessage.textContent =
+                    "Thank you! You have already reviewed this lawyer.";
+
+                card.appendChild(reviewedMessage);
+            }
+
+            // Only completed and unreviewed appointments can be rated.
+            else if (appointment.status === "completed") {
+                const reviewHeading = document.createElement("h4");
+                reviewHeading.textContent = "Rate your consultation";
+
+                const reviewForm = document.createElement("form");
+                reviewForm.className = "lawyer-review-form";
+
+                const ratingLabel = document.createElement("label");
+                ratingLabel.textContent = "Your rating";
+
+                const ratingSelect = document.createElement("select");
+                ratingSelect.required = true;
+                ratingSelect.className = "review-rating";
+
+                const ratingPlaceholder = document.createElement("option");
+                ratingPlaceholder.value = "";
+                ratingPlaceholder.textContent = "Select a rating";
+                ratingPlaceholder.disabled = true;
+                ratingPlaceholder.selected = true;
+
+                ratingSelect.appendChild(ratingPlaceholder);
+
+                [5, 4, 3, 2, 1].forEach((value) => {
+                    const option = document.createElement("option");
+                    option.value = value;
+                    option.textContent =
+                        `${"★".repeat(value)} (${value}/5)`;
+                    ratingSelect.appendChild(option);
+                });
+
+                const commentLabel = document.createElement("label");
+                commentLabel.textContent = "Your feedback (optional)";
+
+                const commentInput = document.createElement("textarea");
+                commentInput.placeholder =
+                    "Share your experience with this lawyer...";
+                commentInput.maxLength = 1000;
+                commentInput.rows = 3;
+                commentInput.className = "review-comment";
+
+                const submitButton = document.createElement("button");
+                submitButton.type = "submit";
+                submitButton.textContent = "Submit Review";
+                submitButton.className = "submit-review-button";
+
+                const feedback = document.createElement("p");
+                feedback.className = "review-form-feedback";
+
+                reviewForm.append(
+                    ratingLabel,
+                    ratingSelect,
+                    commentLabel,
+                    commentInput,
+                    submitButton,
+                    feedback
+                );
+
+                reviewForm.addEventListener("submit", async (event) => {
+                    event.preventDefault();
+
+                    const rating = Number(ratingSelect.value);
+
+                    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+                        feedback.textContent = "Please select a rating.";
+                        return;
+                    }
+
+                    submitButton.disabled = true;
+                    submitButton.textContent = "Submitting...";
+                    feedback.textContent = "";
+
+                    try {
+                        const idToken = await user.getIdToken();
+
+                        const response = await fetch(
+                            "/api/submit-lawyer-review",
+                            {
+                                method: "POST",
+                                headers: {
+                                    "Content-Type": "application/json",
+                                    "Authorization": `Bearer ${idToken}`
+                                },
+                                body: JSON.stringify({
+                                    appointmentId: appointment.id,
+                                    rating,
+                                    comment: commentInput.value.trim()
+                                })
+                            }
+                        );
+
+                        const result = await response.json();
+
+                        if (!response.ok || !result.success) {
+                            throw new Error(
+                                result.message || "Review submission failed."
+                            );
+                        }
+
+                        appointment.reviewSubmitted = true;
+
+                        const reviewedMessage =
+                            document.createElement("p");
+
+                        reviewedMessage.className =
+                            "review-submitted-message";
+
+                        reviewedMessage.textContent =
+                            "Thank you! Your review has been submitted.";
+
+                        reviewForm.replaceWith(reviewedMessage);
+
+                        // Refresh verified lawyer profiles and their ratings.
+                        await loadLawyers();
+
+                    } catch (error) {
+                        console.error("Review submission error:", error);
+
+                        feedback.textContent =
+                            error.message || "Could not submit your review.";
+
+                        submitButton.disabled = false;
+                        submitButton.textContent = "Submit Review";
+                    }
+                });
+
+                card.append(reviewHeading, reviewForm);
+            }
+
             appointmentsList.appendChild(card);
         });
 

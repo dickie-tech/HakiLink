@@ -1711,6 +1711,7 @@ async function loadAppointments() {
     }
 }
 
+
 function createAppointmentItem(appointment) {
     const item = element("article", "data-item");
     const main = element("div", "data-item-main");
@@ -1730,8 +1731,54 @@ function createAppointmentItem(appointment) {
     main.appendChild(makeStatus(appointment.status));
 
     item.appendChild(main);
+
+    // Allow the lawyer to mark a scheduled appointment as completed.
+    if (appointment.status === "scheduled") {
+        const completeButton = document.createElement("button");
+
+        completeButton.type = "button";
+        completeButton.className = "complete-appointment-button";
+        completeButton.textContent = "Mark as Completed";
+
+        completeButton.addEventListener("click", async (event) => {
+            event.stopPropagation();
+
+            const confirmed = confirm(
+                "Have you completed this client consultation?"
+            );
+
+            if (!confirmed) return;
+
+            completeButton.disabled = true;
+            completeButton.textContent = "Updating...";
+
+            try {
+                await updateDoc(
+                    doc(db, "appointments", appointment.id),
+                    {
+                        status: "completed",
+                        updatedAt: serverTimestamp()
+                    }
+                );
+
+                appointment.status = "completed";
+                renderAppointments();
+
+            } catch (error) {
+                console.error("Error completing appointment:", error);
+                alert("Could not update the appointment. Please try again.");
+
+                completeButton.disabled = false;
+                completeButton.textContent = "Mark as Completed";
+            }
+        });
+
+        item.appendChild(completeButton);
+    }
+
     return item;
 }
+
 
 function renderAppointments() {
     const container = $("appointmentsList");

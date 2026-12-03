@@ -2038,3 +2038,69 @@ a {
     font-weight: 700;
     flex-shrink: 0;
 }
+
+/* Lawyer rating and review form */
+.lawyer-review-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+    max-width: 450px;
+}
+
+.lawyer-review-form label {
+    font-weight: 600;
+    color: var(--text-dark);
+}
+
+.lawyer-review-form select,
+.lawyer-review-form textarea {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font: inherit;
+}
+
+.lawyer-review-form textarea {
+    resize: vertical;
+}
+
+.submit-review-button {
+    padding: 11px 16px;
+    border: none;
+    border-radius: 8px;
+    background: var(--navy);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.submit-review-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.review-form-feedback {
+    color: #b42318;
+    font-size: 0.9rem;
+}
+
+.review-submitted-message {
+    color: #167a45;
+    font-weight: 600;
+    margin-top: 12px;
+}
+
+/* Lawyer ratings */
+.lawyer-rating {
+    color: #D9A928;
+    font-size: 14px;
+    font-weight: 700;
+    margin: 8px 0;
+    letter-spacing: 0.3px;
+}
+
+.lawyer-description {
+    margin-bottom: 14px;
+}
