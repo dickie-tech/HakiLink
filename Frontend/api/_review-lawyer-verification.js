@@ -1,5 +1,4 @@
-
-const { db, auth, admin } = require("./_lib/firebaseAdmin");
+﻿const { db, auth, admin } = require("./_lib/firebaseAdmin");
 
 // ========================================
 // REVIEW LAWYER VERIFICATION
@@ -16,7 +15,6 @@ module.exports = async function handler(req, res) {
     }
 
     try {
-
         // 1. VERIFY ADMIN AUTHENTICATION
 
         const authorization = req.headers.authorization || "";
@@ -29,8 +27,6 @@ module.exports = async function handler(req, res) {
         }
 
         const idToken = authorization.substring(7);
-
-        // Check token revocation as well as validity.
         const decodedToken = await auth.verifyIdToken(idToken, true);
 
         if (decodedToken.admin !== true) {
@@ -42,7 +38,7 @@ module.exports = async function handler(req, res) {
 
         const adminId = decodedToken.uid;
 
-        // 2. VALIDATE REVIEW REQUEST
+        // 2. VALIDATE REQUEST
 
         const {
             lawyerId,
@@ -80,7 +76,7 @@ module.exports = async function handler(req, res) {
             });
         }
 
-        // 3. PREPARE FIRESTORE REFERENCES
+        // 3. PREPARE REFERENCES
 
         const verificationRef = db
             .collection("lawyerVerifications")
@@ -97,16 +93,18 @@ module.exports = async function handler(req, res) {
         const newStatus =
             decision === "approve" ? "verified" : "rejected";
 
-        // 4. REVIEW APPLICATION TRANSACTIONALLY
+        const serverTimestamp =
+            admin.firestore.FieldValue.serverTimestamp();
+
+        // 4. UPDATE BOTH RECORDS IN ONE TRANSACTION
 
         await db.runTransaction(async transaction => {
 
-            // Read all documents before performing writes.
-            const verificationSnapshot = await transaction.get(
-                verificationRef
-            );
+            const verificationSnapshot =
+                await transaction.get(verificationRef);
 
-            const userSnapshot = await transaction.get(userRef);
+            const userSnapshot =
+                await transaction.get(userRef);
 
             if (!verificationSnapshot.exists) {
                 throw new Error("VERIFICATION_NOT_FOUND");
@@ -151,41 +149,52 @@ module.exports = async function handler(req, res) {
                 throw new Error("REQUIRED_DOCUMENTS_MISSING");
             }
 
-            // Update the verification record.
-            transaction.update(verificationRef, {
+            // Update lawyer verification record.
 
+            transaction.update(verificationRef, {
                 status: newStatus,
 
-                reviewedAt:
-                    admin.firestore.FieldValue.serverTimestamp(),
-
+                reviewedAt: serverTimestamp,
                 reviewedBy: adminId,
 
                 rejectionReason:
                     decision === "reject" ? cleanReason : null,
 
-                updatedAt:
-                    admin.firestore.FieldValue.serverTimestamp()
+                updatedAt: serverTimestamp
             });
 
-            // Record the administrator's decision.
+            // Update lawyer's main user profile.
+
+            transaction.update(userRef, {
+                verificationStatus: newStatus,
+
+                isVerified: decision === "approve",
+
+                verifiedAt:
+                    decision === "approve"
+                        ? serverTimestamp
+                        : null,
+
+                verificationRejectionReason:
+                    decision === "reject" ? cleanReason : null,
+
+                verificationReviewedAt: serverTimestamp,
+                verificationReviewedBy: adminId
+            });
+
+            // Preserve administrator audit logging.
+
             transaction.create(logRef, {
-
                 lawyerId,
-
                 adminId,
-
                 decision,
-
                 previousStatus: "pending",
-
                 newStatus,
 
                 rejectionReason:
                     decision === "reject" ? cleanReason : null,
 
-                createdAt:
-                    admin.firestore.FieldValue.serverTimestamp()
+                createdAt: serverTimestamp
             });
         });
 
@@ -204,7 +213,6 @@ module.exports = async function handler(req, res) {
     } catch (error) {
 
         const messages = {
-
             VERIFICATION_NOT_FOUND: [
                 404,
                 "Verification application not found."
