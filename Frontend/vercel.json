@@ -62,6 +62,10 @@
       "destination": "/api/router?endpoint=submit-firm-verification"
     },
     {
+      "source": "/api/submit-lawyer-review",
+      "destination": "/api/router?endpoint=submit-lawyer-review"
+    },
+    {
       "source": "/api/submit-lawyer-verification",
       "destination": "/api/router?endpoint=submit-lawyer-verification"
     },
