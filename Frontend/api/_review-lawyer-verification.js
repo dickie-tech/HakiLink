@@ -1,12 +1,7 @@
-﻿const { db, auth, admin } = require("./_lib/firebaseAdmin");
-
-// ========================================
-// REVIEW LAWYER VERIFICATION
-// ADMIN ONLY
-// ========================================
+﻿
+const { db, auth, admin } = require("./_lib/firebaseAdmin");
 
 module.exports = async function handler(req, res) {
-
     if (req.method !== "POST") {
         return res.status(405).json({
             success: false,
@@ -15,8 +10,7 @@ module.exports = async function handler(req, res) {
     }
 
     try {
-        // 1. VERIFY ADMIN AUTHENTICATION
-
+        // 1. Authenticate administrator
         const authorization = req.headers.authorization || "";
 
         if (!authorization.startsWith("Bearer ")) {
@@ -38,8 +32,7 @@ module.exports = async function handler(req, res) {
 
         const adminId = decodedToken.uid;
 
-        // 2. VALIDATE REQUEST
-
+        // 2. Validate request
         const {
             lawyerId,
             decision,
@@ -76,14 +69,17 @@ module.exports = async function handler(req, res) {
             });
         }
 
-        // 3. PREPARE REFERENCES
-
+        // 3. References
         const verificationRef = db
             .collection("lawyerVerifications")
             .doc(lawyerId);
 
         const userRef = db
             .collection("users")
+            .doc(lawyerId);
+
+        const publicLawyerRef = db
+            .collection("publicLawyers")
             .doc(lawyerId);
 
         const logRef = db
@@ -96,15 +92,17 @@ module.exports = async function handler(req, res) {
         const serverTimestamp =
             admin.firestore.FieldValue.serverTimestamp();
 
-        // 4. UPDATE BOTH RECORDS IN ONE TRANSACTION
-
+        // 4. Perform all changes atomically
         await db.runTransaction(async transaction => {
-
             const verificationSnapshot =
                 await transaction.get(verificationRef);
 
             const userSnapshot =
                 await transaction.get(userRef);
+
+            // Read existing public profile before any writes.
+            const publicLawyerSnapshot =
+                await transaction.get(publicLawyerRef);
 
             if (!verificationSnapshot.exists) {
                 throw new Error("VERIFICATION_NOT_FOUND");
@@ -128,9 +126,7 @@ module.exports = async function handler(req, res) {
                 throw new Error("APPLICATION_NOT_PENDING");
             }
 
-            const documents = Array.isArray(
-                verification.documents
-            )
+            const documents = Array.isArray(verification.documents)
                 ? verification.documents
                 : [];
 
@@ -149,95 +145,107 @@ module.exports = async function handler(req, res) {
                 throw new Error("REQUIRED_DOCUMENTS_MISSING");
             }
 
-            // Update lawyer verification record.
-
+            // Update verification application.
             transaction.update(verificationRef, {
                 status: newStatus,
-
                 reviewedAt: serverTimestamp,
                 reviewedBy: adminId,
-
                 rejectionReason:
                     decision === "reject" ? cleanReason : null,
-
                 updatedAt: serverTimestamp
             });
 
-            // Update lawyer's main user profile.
-
+            // Update private lawyer profile.
             transaction.update(userRef, {
                 verificationStatus: newStatus,
-
                 isVerified: decision === "approve",
-
                 verifiedAt:
-                    decision === "approve"
-                        ? serverTimestamp
-                        : null,
-
+                    decision === "approve" ? serverTimestamp : null,
                 verificationRejectionReason:
                     decision === "reject" ? cleanReason : null,
-
                 verificationReviewedAt: serverTimestamp,
                 verificationReviewedBy: adminId
             });
 
-            // Preserve administrator audit logging.
+            if (decision === "approve") {
+                // Publish only approved, non-sensitive profile fields.
+                // Preserve existing genuine rating totals if re-publishing.
+                const existingPublicProfile =
+                    publicLawyerSnapshot.exists
+                        ? publicLawyerSnapshot.data()
+                        : {};
 
+                transaction.set(publicLawyerRef, {
+                    uid: lawyerId,
+                    fullName: userData.fullName || "HakiLink Lawyer",
+                    practiceArea: userData.practiceArea || "",
+                    isVerified: true,
+                    verificationStatus: "verified",
+
+                    ratingSum:
+                        Number(existingPublicProfile.ratingSum) || 0,
+
+                    ratingCount:
+                        Number(existingPublicProfile.ratingCount) || 0,
+
+                    ratingAverage:
+                        Number(existingPublicProfile.ratingAverage) || 0,
+
+                    publishedAt:
+                        existingPublicProfile.publishedAt || serverTimestamp,
+
+                    updatedAt: serverTimestamp
+                });
+            } else {
+                // Rejected lawyers must not remain publicly searchable.
+                transaction.delete(publicLawyerRef);
+            }
+
+            // Preserve administrator audit logging.
             transaction.create(logRef, {
                 lawyerId,
                 adminId,
                 decision,
                 previousStatus: "pending",
                 newStatus,
-
                 rejectionReason:
                     decision === "reject" ? cleanReason : null,
-
                 createdAt: serverTimestamp
             });
         });
-
-        // 5. RETURN SUCCESS
 
         return res.status(200).json({
             success: true,
             message:
                 decision === "approve"
-                    ? "Lawyer verification approved successfully."
-                    : "Lawyer verification rejected successfully.",
+                    ? "Lawyer verified and published successfully."
+                    : "Lawyer verification rejected and public profile removed.",
             lawyerId,
             status: newStatus
         });
 
     } catch (error) {
-
         const messages = {
             VERIFICATION_NOT_FOUND: [
                 404,
                 "Verification application not found."
             ],
-
             LAWYER_NOT_FOUND: [
                 404,
                 "Lawyer account not found."
             ],
-
             INVALID_LAWYER_RECORD: [
                 400,
                 "Invalid lawyer verification record."
             ],
-
             APPLICATION_NOT_PENDING: [
                 409,
                 "Only pending applications can be reviewed."
             ],
-
             DOCUMENTS_MISSING: [
                 400,
                 "The application has no registered supporting documents."
             ],
-
             REQUIRED_DOCUMENTS_MISSING: [
                 400,
                 "Required verification documents are missing."
@@ -253,10 +261,7 @@ module.exports = async function handler(req, res) {
             });
         }
 
-        console.error(
-            "Lawyer verification review error:",
-            error
-        );
+        console.error("Lawyer verification review error:", error);
 
         return res.status(500).json({
             success: false,
