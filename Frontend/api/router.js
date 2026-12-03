@@ -14,6 +14,7 @@ const handlers = {
     "delete-application-document": () => require("./_delete-application-document.js"),
     "get-firm-verification": () => require("./_get-firm-verification.js"),
     "get-lawyer-verification": () => require("./_get-lawyer-verification.js"),
+    "get-admin-verifications": () => require("./_get-admin-verifications.js"),
     "register-application-document": () => require("./_register-application-document.js"),
     "register-firm-verification-document": () => require("./_register-firm-verification-document.js"),
     "register-verification-document": () => require("./_register-verification-document.js"),
@@ -22,6 +23,7 @@ const handlers = {
     "submit-firm-verification": () => require("./_submit-firm-verification.js"),
     "submit-lawyer-verification": () => require("./_submit-lawyer-verification.js"),
     "update-firm-verification-draft": () => require("./_update-firm-verification-draft.js"),
+    
 };
 
 module.exports = async function handler(req, res) {

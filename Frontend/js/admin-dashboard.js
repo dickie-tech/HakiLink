@@ -1,0 +1,352 @@
+﻿import { auth } from "./firebase.js";
+
+import {
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
+
+const $ = id => document.getElementById(id);
+
+let currentUser = null;
+let lawyers = [];
+let firms = [];
+let selectedApplication = null;
+
+async function apiRequest(endpoint, method = "GET", body = null) {
+    if (!currentUser) throw new Error("You are not authenticated.");
+
+    const token = await currentUser.getIdToken();
+
+    const response = await fetch(`/api/router?endpoint=${encodeURIComponent(endpoint)}`, {
+        method,
+        headers: {
+            Authorization: `Bearer ${token}`,
+            ...(body ? { "Content-Type": "application/json" } : {})
+        },
+        ...(body ? { body: JSON.stringify(body) } : {})
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || result.success === false) {
+        throw new Error(result.message || "The request failed.");
+    }
+
+    return result;
+}
+
+function showMessage(message, type = "success") {
+    const element = $("adminMessage");
+    element.textContent = message;
+    element.className = `message ${type}`;
+}
+
+function escapeHTML(value = "") {
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
+function showSection(section) {
+    document.querySelectorAll(".dashboard-section").forEach(item => {
+        item.classList.add("hidden");
+    });
+
+    $(`${section}Section`).classList.remove("hidden");
+
+    document.querySelectorAll(".nav-link").forEach(button => {
+        button.classList.toggle(
+            "active",
+            button.dataset.section === section
+        );
+    });
+}
+
+function renderApplications(items, containerId, type) {
+    const container = $(containerId);
+
+    if (!items.length) {
+        container.innerHTML = `<div class="empty-state">No pending ${type} applications.</div>`;
+        return;
+    }
+
+    container.innerHTML = items.map(item => {
+        const name = type === "lawyer"
+            ? item.fullName
+            : item.firmName;
+
+        const location = item.location || item.practiceArea || "Not provided";
+
+        return `
+            <article class="application-item">
+                <div>
+                    <h3>${escapeHTML(name || "Unnamed applicant")}</h3>
+                    <p>
+                        ${type === "lawyer" ? "Bar number" : "Registration number"}:
+                        ${escapeHTML(type === "lawyer" ? item.barNumber : item.registrationNumber)}
+                    </p>
+                    <p>Location / Practice: ${escapeHTML(location)}</p>
+                    <p>Documents: ${(item.documents || []).length}</p>
+                </div>
+                <div class="application-actions">
+                    <button class="review-button"
+                        data-review-type="${type}"
+                        data-review-id="${escapeHTML(type === "lawyer" ? item.lawyerId : item.firmId)}">
+                        Review Application
+                    </button>
+                </div>
+            </article>
+        `;
+    }).join("");
+}
+
+async function loadApplications() {
+    $("overviewApplications").innerHTML =
+        '<div class="empty-state">Loading applications...</div>';
+
+    const result = await apiRequest("get-admin-verifications");
+
+    lawyers = result.lawyers || [];
+    firms = result.firms || [];
+
+    $("totalPending").textContent = result.counts?.totalPending ?? lawyers.length + firms.length;
+    $("pendingLawyers").textContent = result.counts?.pendingLawyers ?? lawyers.length;
+    $("pendingFirms").textContent = result.counts?.pendingFirms ?? firms.length;
+
+    $("lawyerNavCount").textContent = lawyers.length;
+    $("firmNavCount").textContent = firms.length;
+
+    $("lawyerResultCount").textContent = `${lawyers.length} applications`;
+    $("firmResultCount").textContent = `${firms.length} applications`;
+
+    renderApplications(lawyers, "lawyerApplications", "lawyer");
+    renderApplications(firms, "firmApplications", "firm");
+
+    const combined = [
+        ...lawyers.map(item => ({ ...item, type: "lawyer" })),
+        ...firms.map(item => ({ ...item, type: "firm" }))
+    ];
+
+    const overview = $("overviewApplications");
+
+    if (!combined.length) {
+        overview.innerHTML =
+            '<div class="empty-state">There are no pending verification applications.</div>';
+    } else {
+        overview.innerHTML = combined.map(item => {
+            const name = item.type === "lawyer"
+                ? item.fullName
+                : item.firmName;
+
+            return `
+                <article class="application-item">
+                    <div>
+                        <h3>${escapeHTML(name || "Unnamed applicant")}</h3>
+                        <p>${item.type === "lawyer" ? "Lawyer" : "Law Firm"} Verification</p>
+                    </div>
+                    <span class="admin-badge">Pending</span>
+                </article>
+            `;
+        }).join("");
+    }
+}
+
+function openReview(type, id) {
+    const collection = type === "lawyer" ? lawyers : firms;
+
+    const application = collection.find(item =>
+        (type === "lawyer" ? item.lawyerId : item.firmId) === id
+    );
+
+    if (!application) return;
+
+    selectedApplication = { type, id, application };
+
+    $("modalTitle").textContent =
+        type === "lawyer" ? "Review Lawyer Application" : "Review Firm Application";
+
+    const fields = type === "lawyer"
+        ? {
+            "Full Name": application.fullName,
+            "Bar Number": application.barNumber,
+            "Practising Certificate": application.practisingCertificateNumber,
+            "Practice Area": application.practiceArea,
+            "Experience": `${application.yearsOfExperience ?? 0} years`,
+            "Qualification": application.qualification,
+            "Institution": application.institution,
+            "Notes": application.notes
+        }
+        : {
+            "Firm Name": application.firmName,
+            "Registered Name": application.registeredName,
+            "Registration Number": application.registrationNumber,
+            "Registration Type": application.registrationType,
+            "Registration Date": application.registrationDate,
+            "Location": application.location,
+            "Physical Address": application.physicalAddress,
+            "Contact Email": application.contactEmail,
+            "Contact Phone": application.contactPhone,
+            "Notes": application.notes
+        };
+
+    $("modalDetails").innerHTML = `
+        <div class="detail-grid">
+            ${Object.entries(fields).map(([label, value]) => `
+                <div class="detail-field">
+                    <small>${escapeHTML(label)}</small>
+                    <strong>${escapeHTML(value || "Not provided")}</strong>
+                </div>
+            `).join("")}
+        </div>
+    `;
+
+    $("modalDocuments").innerHTML = `
+        <h3>Supporting Documents</h3>
+        <div class="empty-state">
+            ${(application.documents || []).length
+                ? application.documents.map(document =>
+                    `<p>${escapeHTML(document.fileName)} (${escapeHTML(document.documentType)})</p>`
+                ).join("")
+                : "No documents registered."}
+        </div>
+    `;
+
+    $("rejectionReason").value = "";
+    $("reviewModal").classList.remove("hidden");
+}
+
+function closeReview() {
+    $("reviewModal").classList.add("hidden");
+    selectedApplication = null;
+}
+
+async function reviewApplication(decision) {
+    if (!selectedApplication) return;
+
+    const { type, id } = selectedApplication;
+
+    if (type === "firm") {
+        showMessage(
+            "Firm review endpoint is not yet connected. We will add it next.",
+            "error"
+        );
+        return;
+    }
+
+    const rejectionReason = $("rejectionReason").value.trim();
+
+    if (decision === "reject" && !rejectionReason) {
+        showMessage("Please provide a rejection reason.", "error");
+        return;
+    }
+
+    if (!confirm(`Are you sure you want to ${decision} this lawyer application?`)) {
+        return;
+    }
+
+    try {
+        $("approveButton").disabled = true;
+        $("rejectButton").disabled = true;
+
+        await apiRequest("review-lawyer-verification", "POST", {
+            lawyerId: id,
+            decision,
+            rejectionReason
+        });
+
+        closeReview();
+        showMessage(`Lawyer application ${decision === "approve" ? "approved" : "rejected"} successfully.`);
+
+        await loadApplications();
+    } catch (error) {
+        showMessage(error.message, "error");
+    } finally {
+        $("approveButton").disabled = false;
+        $("rejectButton").disabled = false;
+    }
+}
+
+function initializeNavigation() {
+    document.querySelectorAll(".nav-link").forEach(button => {
+        button.addEventListener("click", () => {
+            showSection(button.dataset.section);
+            $("sidebar").classList.remove("open");
+        });
+    });
+
+    $("menuButton").addEventListener("click", () => {
+        $("sidebar").classList.toggle("open");
+    });
+
+    $("refreshButton").addEventListener("click", async () => {
+        try {
+            await loadApplications();
+            showMessage("Dashboard data refreshed.");
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    });
+
+    $("closeModal").addEventListener("click", closeReview);
+
+    $("reviewModal").addEventListener("click", event => {
+        if (event.target === $("reviewModal")) closeReview();
+    });
+
+    $("approveButton").addEventListener("click", () =>
+        reviewApplication("approve")
+    );
+
+    $("rejectButton").addEventListener("click", () =>
+        reviewApplication("reject")
+    );
+
+    document.addEventListener("click", event => {
+        const button = event.target.closest("[data-review-type]");
+        if (button) {
+            openReview(
+                button.dataset.reviewType,
+                button.dataset.reviewId
+            );
+        }
+    });
+
+    $("logoutButton").addEventListener("click", async () => {
+        await signOut(auth);
+        window.location.href = "../pages/login.html";
+    });
+}
+
+initializeNavigation();
+
+onAuthStateChanged(auth, async user => {
+    if (!user) {
+        window.location.href = "../pages/login.html";
+        return;
+    }
+
+    currentUser = user;
+
+    try {
+        const tokenResult = await user.getIdTokenResult(true);
+
+        if (tokenResult.claims.admin !== true) {
+            alert("Access denied. Administrator privileges are required.");
+            await signOut(auth);
+            window.location.href = "../pages/login.html";
+            return;
+        }
+
+        $("adminEmail").textContent = user.email || "Administrator";
+
+        await loadApplications();
+
+    } catch (error) {
+        console.error("Admin dashboard initialization error:", error);
+        showMessage(error.message || "Unable to load administrator dashboard.", "error");
+    }
+});

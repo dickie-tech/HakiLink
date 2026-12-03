@@ -96,6 +96,25 @@ loginForm.addEventListener("submit", async (event) => {
 
 
         const user = userCredential.user;
+        // ========================================
+        // CHECK ADMINISTRATOR PRIVILEGES
+        // ========================================
+
+        const tokenResult = await user.getIdTokenResult(true);
+
+        if (tokenResult.claims.admin === true) {
+
+            console.log("Administrator login confirmed:", user.email);
+
+            showMessage(
+                "Administrator login successful! Redirecting...",
+                "success"
+            );
+
+            window.location.href = "../dashboard/admin-dashboard.html";
+
+            return;
+        }
 
 
         console.log(
