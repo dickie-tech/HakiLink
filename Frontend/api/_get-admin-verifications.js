@@ -71,7 +71,7 @@ module.exports = async function handler(req, res) {
 
                 documents: Array.isArray(data.documents)
                     ? data.documents.map(item => ({
-                        documentId: item.documentId || "",
+                        documentId: item.documentId || item.id || "",
                         documentType: item.documentType || "",
                         fileName: item.fileName || "",
                         mimeType: item.mimeType || "",
@@ -105,7 +105,7 @@ module.exports = async function handler(req, res) {
 
                 documents: Array.isArray(data.documents)
                     ? data.documents.map(item => ({
-                        documentId: item.documentId || "",
+                        documentId: item.documentId || item.id || "",
                         documentType: item.documentType || "",
                         fileName: item.fileName || "",
                         mimeType: item.mimeType || "",

@@ -154,7 +154,41 @@ async function loadApplications() {
         }).join("");
     }
 }
+async function viewVerificationDocument(entityType, entityId, documentId) {
+    // Open a tab immediately to avoid browser popup blocking.
+    const documentTab = window.open("about:blank", "_blank");
 
+    if (!documentTab) {
+        showMessage("Please allow pop-ups to view verification documents.", "error");
+        return;
+    }
+
+    try {
+        documentTab.document.write(
+            "<p style='font-family:Arial;padding:30px'>Loading secure document...</p>"
+        );
+
+        const result = await apiRequest(
+            "create-admin-verification-document-url",
+            "POST",
+            {
+                entityType,
+                entityId,
+                documentId
+            }
+        );
+
+        if (!result.signedUrl) {
+            throw new Error("The secure document link was not returned.");
+        }
+
+        documentTab.location.replace(result.signedUrl);
+
+    } catch (error) {
+        documentTab.close();
+        showMessage(error.message || "Unable to open document.", "error");
+    }
+}
 function openReview(type, id) {
     const collection = type === "lawyer" ? lawyers : firms;
 
@@ -206,12 +240,29 @@ function openReview(type, id) {
 
     $("modalDocuments").innerHTML = `
         <h3>Supporting Documents</h3>
-        <div class="empty-state">
+
+        <div class="document-list">
             ${(application.documents || []).length
-                ? application.documents.map(document =>
-                    `<p>${escapeHTML(document.fileName)} (${escapeHTML(document.documentType)})</p>`
-                ).join("")
-                : "No documents registered."}
+                ? application.documents.map(document => `
+                    <div class="document-item">
+                        <div>
+                            <strong>${escapeHTML(document.fileName || "Unnamed document")}</strong>
+                            <p>${escapeHTML(document.documentType || "Supporting document")}</p>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="review-button"
+                            data-view-document="true"
+                            data-entity-type="${type}"
+                            data-entity-id="${escapeHTML(id)}"
+                            data-document-id="${escapeHTML(document.documentId || "")}"
+                            ${document.documentId ? "" : "disabled"}>
+                            View Document
+                        </button>
+                    </div>
+                `).join("")
+                : '<div class="empty-state">No documents registered.</div>'}
         </div>
     `;
 
@@ -316,11 +367,25 @@ function initializeNavigation() {
     );
 
     document.addEventListener("click", event => {
-        const button = event.target.closest("[data-review-type]");
-        if (button) {
+
+        const documentButton = event.target.closest("[data-view-document]");
+
+        if (documentButton) {
+            viewVerificationDocument(
+                documentButton.dataset.entityType,
+                documentButton.dataset.entityId,
+                documentButton.dataset.documentId
+            );
+
+            return;
+        }
+
+        const reviewButton = event.target.closest("[data-review-type]");
+
+        if (reviewButton) {
             openReview(
-                button.dataset.reviewType,
-                button.dataset.reviewId
+                reviewButton.dataset.reviewType,
+                reviewButton.dataset.reviewId
             );
         }
     });
