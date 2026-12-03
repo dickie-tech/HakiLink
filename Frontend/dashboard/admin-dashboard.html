@@ -1,0 +1,170 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | HakiLink</title>
+    <link rel="stylesheet" href="../styles/admin-dashboard.css">
+</head>
+<body>
+    <div class="admin-layout">
+
+        <aside class="sidebar" id="sidebar">
+            <div class="brand">
+                <div class="brand-icon">H</div>
+                <div>
+                    <h2>HakiLink</h2>
+                    <span>Administration</span>
+                </div>
+            </div>
+
+            <nav>
+                <button class="nav-link active" data-section="overview">
+                    <span>▦</span> Overview
+                </button>
+                <button class="nav-link" data-section="lawyers">
+                    <span>⚖</span> Lawyer Verifications
+                    <span class="nav-count" id="lawyerNavCount">0</span>
+                </button>
+                <button class="nav-link" data-section="firms">
+                    <span>▤</span> Firm Verifications
+                    <span class="nav-count" id="firmNavCount">0</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="admin-identity">
+                    <div class="avatar">A</div>
+                    <div>
+                        <strong>Administrator</strong>
+                        <small id="adminEmail">Loading...</small>
+                    </div>
+                </div>
+                <button id="logoutButton" class="logout-button">
+                    ↪ Sign Out
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <button id="menuButton" class="menu-button">☰</button>
+                    <span class="topbar-label">HAKILINK / ADMINISTRATION</span>
+                </div>
+                <div class="topbar-right">
+                    <span class="admin-badge">Administrator</span>
+                </div>
+            </header>
+
+            <div class="page-content">
+
+                <section id="overviewSection" class="dashboard-section">
+                    <div class="page-heading">
+                        <div>
+                            <p class="eyebrow">ADMINISTRATION</p>
+                            <h1>Dashboard Overview</h1>
+                            <p>Monitor and manage professional verification applications.</p>
+                        </div>
+                        <button id="refreshButton" class="primary-button">
+                            ↻ Refresh Data
+                        </button>
+                    </div>
+
+                    <div class="stats-grid">
+                        <article class="stat-card">
+                            <span>Pending Applications</span>
+                            <strong id="totalPending">0</strong>
+                            <small>Awaiting review</small>
+                        </article>
+                        <article class="stat-card">
+                            <span>Lawyer Applications</span>
+                            <strong id="pendingLawyers">0</strong>
+                            <small>Pending verification</small>
+                        </article>
+                        <article class="stat-card">
+                            <span>Firm Applications</span>
+                            <strong id="pendingFirms">0</strong>
+                            <small>Pending verification</small>
+                        </article>
+                    </div>
+
+                    <div class="content-card">
+                        <div class="card-heading">
+                            <div>
+                                <h2>Verification Queue</h2>
+                                <p>Applications requiring administrator attention.</p>
+                            </div>
+                        </div>
+                        <div id="overviewApplications" class="application-list">
+                            <div class="empty-state">Loading applications...</div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="lawyersSection" class="dashboard-section hidden">
+                    <div class="page-heading">
+                        <div>
+                            <p class="eyebrow">PROFESSIONAL VERIFICATION</p>
+                            <h1>Lawyer Applications</h1>
+                            <p>Review lawyers' professional credentials and documents.</p>
+                        </div>
+                    </div>
+                    <div class="content-card">
+                        <div class="card-heading">
+                            <h2>Pending Lawyer Verifications</h2>
+                            <span id="lawyerResultCount">0 applications</span>
+                        </div>
+                        <div id="lawyerApplications" class="application-list">
+                            <div class="empty-state">Loading applications...</div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="firmsSection" class="dashboard-section hidden">
+                    <div class="page-heading">
+                        <div>
+                            <p class="eyebrow">ORGANISATION VERIFICATION</p>
+                            <h1>Law Firm Applications</h1>
+                            <p>Review law firm registration information and supporting documents.</p>
+                        </div>
+                    </div>
+                    <div class="content-card">
+                        <div class="card-heading">
+                            <h2>Pending Firm Verifications</h2>
+                            <span id="firmResultCount">0 applications</span>
+                        </div>
+                        <div id="firmApplications" class="application-list">
+                            <div class="empty-state">Loading applications...</div>
+                        </div>
+                    </div>
+                </section>
+
+                <div id="adminMessage" class="message hidden"></div>
+
+            </div>
+        </main>
+    </div>
+
+    <div id="reviewModal" class="modal hidden">
+        <div class="modal-content">
+            <button id="closeModal" class="modal-close">&times;</button>
+            <p class="eyebrow">APPLICATION REVIEW</p>
+            <h2 id="modalTitle">Review Application</h2>
+            <div id="modalDetails"></div>
+            <div id="modalDocuments"></div>
+
+            <label for="rejectionReason">Rejection reason (required when rejecting)</label>
+            <textarea id="rejectionReason" rows="4"
+                placeholder="Explain why this application cannot be approved..."></textarea>
+
+            <div class="modal-actions">
+                <button id="rejectButton" class="danger-button">Reject Application</button>
+                <button id="approveButton" class="primary-button">Approve Application</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="../js/admin-dashboard.js"></script>
+</body>
+</html>
