@@ -33,6 +33,10 @@
                     <button class="nav-link" data-section="users">
                         <span>♙</span> User Management
                     </button>
+                
+                    <button class="nav-link" data-section="analytics">
+                        <span>?</span> Analytics
+                    </button>
                 </nav>
 
                 <div class="sidebar-bottom">
@@ -219,7 +223,119 @@
                         </div>
                     </section>
 
-                    <div id="adminMessage" class="message hidden"></div>
+                    
+                    <section id="analyticsSection" class="dashboard-section hidden">
+                        <div class="page-heading">
+                            <div>
+                                <p class="eyebrow">PLATFORM INSIGHTS</p>
+                                <h1>Platform Analytics</h1>
+                                <p>Monitor HakiLink growth, professional verification, consultations and platform performance.</p>
+                                <p id="analyticsUpdated" class="analytics-updated">Analytics have not been loaded yet.</p>
+                            </div>
+                            <button id="refreshAnalyticsButton" class="primary-button">
+                                ? Refresh Analytics
+                            </button>
+                        </div>
+
+                        <div class="analytics-stats-grid">
+                            <article class="stat-card">
+                                <span>Total Registered Users</span>
+                                <strong id="analyticsTotalUsers">?</strong>
+                                <small id="analyticsUserBreakdown">All account types</small>
+                            </article>
+                            <article class="stat-card">
+                                <span>Verified Lawyers</span>
+                                <strong id="analyticsVerifiedLawyers">?</strong>
+                                <small>Published professional profiles</small>
+                            </article>
+                            <article class="stat-card">
+                                <span>Verified Law Firms</span>
+                                <strong id="analyticsVerifiedFirms">?</strong>
+                                <small>Verified firm profiles</small>
+                            </article>
+                            <article class="stat-card">
+                                <span>Consultation Requests</span>
+                                <strong id="analyticsConsultations">?</strong>
+                                <small>Requests submitted by clients</small>
+                            </article>
+                            <article class="stat-card">
+                                <span>Appointments</span>
+                                <strong id="analyticsAppointments">?</strong>
+                                <small>Scheduled consultations</small>
+                            </article>
+                            <article class="stat-card">
+                                <span>Average Lawyer Rating</span>
+                                <strong id="analyticsAverageRating">?</strong>
+                                <small id="analyticsReviewCount">Based on client reviews</small>
+                            </article>
+                        </div>
+
+                        <div class="analytics-grid">
+                            <article class="content-card analytics-panel">
+                                <div class="card-heading">
+                                    <div>
+                                        <h2>User Registration Growth</h2>
+                                        <p>Monthly registrations over the last 12 months.</p>
+                                    </div>
+                                </div>
+                                <div id="userGrowthChart" class="analytics-chart"></div>
+                            </article>
+
+                            <article class="content-card analytics-panel">
+                                <div class="card-heading">
+                                    <div>
+                                        <h2>Verification Statistics</h2>
+                                        <p>Lawyer and law firm application outcomes.</p>
+                                    </div>
+                                </div>
+                                <div id="verificationAnalytics" class="analytics-breakdown"></div>
+                            </article>
+
+                            <article class="content-card analytics-panel">
+                                <div class="card-heading">
+                                    <div>
+                                        <h2>Consultation Activity</h2>
+                                        <p>Monthly client consultation requests.</p>
+                                    </div>
+                                </div>
+                                <div id="consultationChart" class="analytics-chart"></div>
+                                <div id="consultationStatuses" class="analytics-breakdown"></div>
+                            </article>
+
+                            <article class="content-card analytics-panel">
+                                <div class="card-heading">
+                                    <div>
+                                        <h2>Appointment Activity</h2>
+                                        <p>Monthly appointments created.</p>
+                                    </div>
+                                </div>
+                                <div id="appointmentChart" class="analytics-chart"></div>
+                                <div id="appointmentStatuses" class="analytics-breakdown"></div>
+                            </article>
+
+                            <article class="content-card analytics-panel">
+                                <div class="card-heading">
+                                    <div>
+                                        <h2>Lawyer Ratings</h2>
+                                        <p>Distribution of client-submitted reviews.</p>
+                                    </div>
+                                </div>
+                                <div id="ratingAnalytics" class="analytics-breakdown"></div>
+                            </article>
+
+                            <article class="content-card analytics-panel">
+                                <div class="card-heading">
+                                    <div>
+                                        <h2>Popular Legal Practice Areas</h2>
+                                        <p>Verified lawyers by listed specialization.</p>
+                                    </div>
+                                </div>
+                                <div id="practiceAreaAnalytics" class="analytics-breakdown"></div>
+                            </article>
+                        </div>
+                    </section>
+
+<div id="adminMessage" class="message hidden"></div>
 
                 </div>
             </main>
