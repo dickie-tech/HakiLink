@@ -10,7 +10,9 @@ const $ = id => document.getElementById(id);
 let currentUser = null;
 let lawyers = [];
 let firms = [];
+let allUsers = [];
 let selectedApplication = null;
+
 
 async function apiRequest(endpoint, method = "GET", body = null) {
     if (!currentUser) throw new Error("You are not authenticated.");
@@ -330,12 +332,165 @@ async function reviewApplication(decision) {
     }
 }
 
+// ========================================
+// USER MANAGEMENT
+// ========================================
+
+async function loadUsers() {
+    const tableBody = $("usersTableBody");
+
+    tableBody.innerHTML = `
+        <tr><td colspan="5">Loading users...</td></tr>
+    `;
+
+    try {
+        const result = await apiRequest("admin-users");
+
+        allUsers = result.users || [];
+
+        renderUsers();
+
+        $("userResultCount").textContent =
+            `${allUsers.length} registered users` +
+            (result.truncated ? " (first 1,000 shown)" : "");
+
+    } catch (error) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="5">${escapeHTML(error.message)}</td>
+            </tr>
+        `;
+
+        $("userResultCount").textContent = "Unable to load users";
+        throw error;
+    }
+}
+
+function renderUsers() {
+    const search = $("userSearch").value.trim().toLowerCase();
+    const role = $("userRoleFilter").value;
+
+    const filteredUsers = allUsers.filter(user => {
+        const matchesRole =
+            role === "all" || user.role === role;
+
+        const searchableText = [
+            user.displayName,
+            user.email,
+            user.phone,
+            user.uid
+        ].join(" ").toLowerCase();
+
+        return matchesRole && searchableText.includes(search);
+    });
+
+    const tableBody = $("usersTableBody");
+
+    $("userResultCount").textContent =
+        `${filteredUsers.length} of ${allUsers.length} users`;
+
+    if (!filteredUsers.length) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="5">No matching users found.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    tableBody.innerHTML = filteredUsers.map(user => {
+        const name = user.displayName || "Unnamed user";
+
+        const roleLabels = {
+            client: "Client",
+            lawyer: "Lawyer",
+            lawfirm: "Law Firm",
+            unknown: "Other"
+        };
+
+        const verification = user.verificationStatus || "Not applicable";
+
+        return `
+            <tr>
+                <td>
+                    <strong>${escapeHTML(name)}</strong>
+                    <small class="user-email">
+                        ${escapeHTML(user.email)}
+                    </small>
+                </td>
+
+                <td>${escapeHTML(roleLabels[user.role] || user.role)}</td>
+
+                <td>${escapeHTML(verification)}</td>
+
+                <td>
+                    <span class="account-status ${user.isDisabled ? "suspended" : "active"}">
+                        ${user.isDisabled ? "Suspended" : "Active"}
+                    </span>
+                </td>
+
+                <td>
+                    <button
+                        type="button"
+                        class="${user.isDisabled ? "reactivate-user-button" : "suspend-user-button"}"
+                        data-user-action="${user.isDisabled ? "reactivate" : "suspend"}"
+                        data-user-id="${escapeHTML(user.uid)}">
+                        ${user.isDisabled ? "Reactivate" : "Suspend"}
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+async function changeUserStatus(uid, suspended) {
+    const user = allUsers.find(item => item.uid === uid);
+
+    if (!user) {
+        showMessage("User could not be found.", "error");
+        return;
+    }
+
+    const action = suspended ? "suspend" : "reactivate";
+
+    const identity = user.displayName || user.email || uid;
+
+    if (!confirm(`Are you sure you want to ${action} ${identity}?`)) {
+        return;
+    }
+
+    try {
+        await apiRequest("admin-users", "POST", {
+            uid,
+            suspended
+        });
+
+        showMessage(
+            suspended
+                ? "User account suspended successfully."
+                : "User account reactivated successfully."
+        );
+
+        await loadUsers();
+
+    } catch (error) {
+        showMessage(error.message, "error");
+    }
+}
 
 function initializeNavigation() {
     document.querySelectorAll(".nav-link").forEach(button => {
-        button.addEventListener("click", () => {
-            showSection(button.dataset.section);
+    button.addEventListener("click", () => {
+            const section = button.dataset.section;
+
+            showSection(section);
             $("sidebar").classList.remove("open");
+
+            if (section === "users") {
+                loadUsers().catch(error => {
+                    showMessage(error.message, "error");
+                });
+            }
         });
     });
 
@@ -388,6 +543,29 @@ function initializeNavigation() {
                 reviewButton.dataset.reviewId
             );
         }
+    });
+    $("userSearch").addEventListener("input", renderUsers);
+
+    $("userRoleFilter").addEventListener("change", renderUsers);
+
+    $("refreshUsersButton").addEventListener("click", async () => {
+        try {
+            await loadUsers();
+            showMessage("User list refreshed.");
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    });
+
+    $("usersTableBody").addEventListener("click", event => {
+        const button = event.target.closest("[data-user-action]");
+
+        if (!button) return;
+
+        const uid = button.dataset.userId;
+        const suspended = button.dataset.userAction === "suspend";
+
+        changeUserStatus(uid, suspended);
     });
 
     $("logoutButton").addEventListener("click", async () => {
