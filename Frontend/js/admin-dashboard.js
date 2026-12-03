@@ -224,18 +224,11 @@ function closeReview() {
     selectedApplication = null;
 }
 
+
 async function reviewApplication(decision) {
     if (!selectedApplication) return;
 
     const { type, id } = selectedApplication;
-
-    if (type === "firm") {
-        showMessage(
-            "Firm review endpoint is not yet connected. We will add it next.",
-            "error"
-        );
-        return;
-    }
 
     const rejectionReason = $("rejectionReason").value.trim();
 
@@ -244,24 +237,40 @@ async function reviewApplication(decision) {
         return;
     }
 
-    if (!confirm(`Are you sure you want to ${decision} this lawyer application?`)) {
+    if (!confirm(`Are you sure you want to ${decision} this ${type} application?`)) {
         return;
     }
+
+    const endpoint = type === "lawyer"
+        ? "review-lawyer-verification"
+        : "review-firm-verification";
+
+    const payload = type === "lawyer"
+        ? {
+            lawyerId: id,
+            decision,
+            rejectionReason
+        }
+        : {
+            firmId: id,
+            decision,
+            rejectionReason
+        };
 
     try {
         $("approveButton").disabled = true;
         $("rejectButton").disabled = true;
 
-        await apiRequest("review-lawyer-verification", "POST", {
-            lawyerId: id,
-            decision,
-            rejectionReason
-        });
+        await apiRequest(endpoint, "POST", payload);
 
         closeReview();
-        showMessage(`Lawyer application ${decision === "approve" ? "approved" : "rejected"} successfully.`);
+
+        showMessage(
+            `${type === "lawyer" ? "Lawyer" : "Law firm"} application ${decision === "approve" ? "approved" : "rejected"} successfully.`
+        );
 
         await loadApplications();
+
     } catch (error) {
         showMessage(error.message, "error");
     } finally {
@@ -269,6 +278,7 @@ async function reviewApplication(decision) {
         $("rejectButton").disabled = false;
     }
 }
+
 
 function initializeNavigation() {
     document.querySelectorAll(".nav-link").forEach(button => {
