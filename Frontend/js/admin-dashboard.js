@@ -640,6 +640,19 @@ function initializeNavigation() {
     $("menuButton").addEventListener("click", () => {
         $("sidebar").classList.toggle("open");
     });
+    // Close sidebar when clicking outside it
+    document.addEventListener("click", (event) => {
+        const sidebar = $("sidebar");
+        const menuButton = $("menuButton");
+
+        if (
+            sidebar.classList.contains("open") &&
+            !sidebar.contains(event.target) &&
+            !menuButton.contains(event.target)
+        ) {
+            sidebar.classList.remove("open");
+        }
+    });
 
     $("refreshButton").addEventListener("click", async () => {
         try {
