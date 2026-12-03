@@ -478,12 +478,155 @@ async function changeUserStatus(uid, suspended) {
     }
 }
 
+
+function renderAnalyticsTrend(containerId, items) {
+    const container = $(containerId);
+
+    if (!items || !items.length) {
+        container.innerHTML = '<p class="analytics-empty">No trend data available.</p>';
+        return;
+    }
+
+    const maximum = Math.max(1, ...items.map(item => Number(item.count) || 0));
+
+    container.innerHTML = items.map(item => {
+        const count = Number(item.count) || 0;
+        const height = Math.max(4, count / maximum * 100);
+
+        return `
+            <div class="analytics-bar-item">
+                <div class="analytics-bar-value">${count}</div>
+                <div class="analytics-bar-track">
+                    <div class="analytics-bar" style="height:${height}%"></div>
+                </div>
+                <div class="analytics-bar-label">${escapeHTML(item.month)}</div>
+            </div>
+        `;
+    }).join("");
+}
+
+function renderAnalyticsBreakdown(containerId, entries) {
+    const container = $(containerId);
+    const validEntries = (entries || []).filter(entry =>
+        Number.isFinite(Number(entry.value))
+    );
+
+    if (!validEntries.length) {
+        container.innerHTML = '<p class="analytics-empty">No statistics available.</p>';
+        return;
+    }
+
+    const maximum = Math.max(1, ...validEntries.map(entry => Number(entry.value)));
+
+    container.innerHTML = validEntries.map(entry => {
+        const value = Number(entry.value);
+        const width = Math.max(0, Math.min(100, value / maximum * 100));
+
+        return `
+            <div class="analytics-breakdown-item">
+                <div class="analytics-breakdown-heading">
+                    <span>${escapeHTML(entry.label)}</span>
+                    <strong>${value.toLocaleString()}</strong>
+                </div>
+                <div class="analytics-progress-track">
+                    <div class="analytics-progress-fill" style="width:${width}%"></div>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+function renderStatusAnalytics(containerId, statuses) {
+    const entries = Object.entries(statuses || {}).map(([label, value]) => ({
+        label: label.replace(/_/g, " "),
+        value: Number(value) || 0
+    })).sort((a, b) => b.value - a.value);
+
+    renderAnalyticsBreakdown(containerId, entries);
+}
+
+async function loadAnalytics() {
+    const button = $("refreshAnalyticsButton");
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Loading...";
+    }
+
+    try {
+        const result = await apiRequest("admin-analytics");
+        const overview = result.overview || {};
+
+        $("analyticsTotalUsers").textContent = (overview.totalUsers || 0).toLocaleString();
+        $("analyticsUserBreakdown").textContent =
+            `${overview.totalClients || 0} clients ? ${overview.totalLawyerAccounts || 0} lawyers ? ${overview.totalFirmAccounts || 0} firms`;
+
+        $("analyticsVerifiedLawyers").textContent = (overview.verifiedLawyers || 0).toLocaleString();
+        $("analyticsVerifiedFirms").textContent = (overview.verifiedFirms || 0).toLocaleString();
+        $("analyticsConsultations").textContent = (overview.totalConsultations || 0).toLocaleString();
+        $("analyticsAppointments").textContent = (overview.totalAppointments || 0).toLocaleString();
+        $("analyticsAverageRating").textContent = Number(overview.averageRating || 0).toFixed(2) + " / 5";
+        $("analyticsReviewCount").textContent = `Based on ${overview.totalReviews || 0} client reviews`;
+
+        renderAnalyticsTrend("userGrowthChart", result.userGrowth);
+        renderAnalyticsTrend("consultationChart", result.consultationTrend);
+        renderAnalyticsTrend("appointmentChart", result.appointmentTrend);
+
+        const verification = result.verification || {};
+
+        renderAnalyticsBreakdown("verificationAnalytics", [
+            { label: "Lawyers pending", value: verification.lawyers?.pending || 0 },
+            { label: "Lawyers approved", value: verification.lawyers?.approved || 0 },
+            { label: "Lawyers rejected", value: verification.lawyers?.rejected || 0 },
+            { label: "Firms pending", value: verification.firms?.pending || 0 },
+            { label: "Firms approved", value: verification.firms?.approved || 0 },
+            { label: "Firms rejected", value: verification.firms?.rejected || 0 }
+        ]);
+
+        renderStatusAnalytics("consultationStatuses", result.consultations?.statuses);
+        renderStatusAnalytics("appointmentStatuses", result.appointments?.statuses);
+
+        const ratings = result.ratings || {};
+
+        renderAnalyticsBreakdown("ratingAnalytics", [
+            { label: "5 stars", value: ratings.distribution?.["5"] || 0 },
+            { label: "4 stars", value: ratings.distribution?.["4"] || 0 },
+            { label: "3 stars", value: ratings.distribution?.["3"] || 0 },
+            { label: "2 stars", value: ratings.distribution?.["2"] || 0 },
+            { label: "1 star", value: ratings.distribution?.["1"] || 0 }
+        ]);
+
+        renderAnalyticsBreakdown("practiceAreaAnalytics",
+            (result.popularPracticeAreas || []).map(item => ({
+                label: item.name,
+                value: item.count
+            }))
+        );
+
+        $("analyticsUpdated").textContent =
+            "Last updated: " + new Date(result.generatedAt).toLocaleString();
+
+    } catch (error) {
+        console.error("Analytics loading error:", error);
+        showMessage(error.message || "Unable to load analytics.", "error");
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = "? Refresh Analytics";
+        }
+    }
+}
+
 function initializeNavigation() {
     document.querySelectorAll(".nav-link").forEach(button => {
     button.addEventListener("click", () => {
             const section = button.dataset.section;
 
             showSection(section);
+
+            if (section === "analytics") {
+                loadAnalytics();
+            }
             $("sidebar").classList.remove("open");
 
             if (section === "users") {
@@ -506,6 +649,8 @@ function initializeNavigation() {
             showMessage(error.message, "error");
         }
     });
+
+    $("refreshAnalyticsButton").addEventListener("click", loadAnalytics);
 
     $("closeModal").addEventListener("click", closeReview);
 

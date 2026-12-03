@@ -28,6 +28,7 @@ const handlers = {
     "create-admin-verification-document-url": () =>
     require("./_create-admin-verification-document-url.js"),
     "admin-users": () => require("./_admin-users.js"),
+    "admin-analytics": () => require("./_admin-analytics.js"),
     
 };
 

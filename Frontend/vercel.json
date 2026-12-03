@@ -72,6 +72,10 @@
     {
       "source": "/api/update-firm-verification-draft",
       "destination": "/api/router?endpoint=update-firm-verification-draft"
+    },
+    {
+      "source": "/api/admin-analytics",
+      "destination": "/api/router?endpoint=admin-analytics"
     }
   ]
 }
