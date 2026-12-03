@@ -19,6 +19,7 @@ const handlers = {
     "register-firm-verification-document": () => require("./_register-firm-verification-document.js"),
     "register-verification-document": () => require("./_register-verification-document.js"),
     "review-lawyer-verification": () => require("./_review-lawyer-verification.js"),
+    "review-firm-verification": () => require("./_review-firm-verification.js"),
     "submit-firm-application": () => require("./_submit-firm-application.js"),
     "submit-firm-verification": () => require("./_submit-firm-verification.js"),
     "submit-lawyer-verification": () => require("./_submit-lawyer-verification.js"),
