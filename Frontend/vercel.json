@@ -86,6 +86,10 @@
       "destination": "/api/router?endpoint=create-appointment-booking"
     },
     {
+      "source": "/api/cancel-appointment-booking",
+      "destination": "/api/router?endpoint=cancel-appointment-booking"
+    },
+    {
       "source": "/api/mpesa-callback",
       "destination": "/api/router?endpoint=mpesa-callback"
     },
