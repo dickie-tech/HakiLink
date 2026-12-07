@@ -922,6 +922,51 @@
           Loading available sessions...
         </p>
 
+        <div class="availability-calendar">
+
+          <div class="availability-calendar-toolbar">
+
+            <button type="button"
+              id="previousAvailabilityMonth"
+              class="calendar-month-button"
+              aria-label="Previous month">
+              &#10094;
+            </button>
+
+            <strong id="availabilityCalendarTitle">
+              Available Dates
+            </strong>
+
+            <button type="button"
+              id="nextAvailabilityMonth"
+              class="calendar-month-button"
+              aria-label="Next month">
+              &#10095;
+            </button>
+
+          </div>
+
+          <div class="availability-calendar-weekdays">
+            <span>Mon</span>
+            <span>Tue</span>
+            <span>Wed</span>
+            <span>Thu</span>
+            <span>Fri</span>
+            <span>Sat</span>
+            <span>Sun</span>
+          </div>
+
+          <div id="availabilityCalendarGrid"
+            class="availability-calendar-grid">
+          </div>
+
+          <p id="availabilitySelectedDateTitle"
+            class="availability-selected-date">
+            Choose an available date
+          </p>
+
+        </div>
+
         <div id="availabilitySlotList"
           class="client-availability-list">
         </div>
