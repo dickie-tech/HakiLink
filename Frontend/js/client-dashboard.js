@@ -1128,12 +1128,12 @@ function renderAvailabilitySlotsForSelectedDate() {
             }
 
             selectedSlotSummary.textContent =
-                `${formatAvailabilitySelectedDate(selectedAvailabilityDate)} â€” ` +
+                `${formatAvailabilitySelectedDate(selectedAvailabilityDate)} \u2014 ` +
                 `${date.toLocaleTimeString("en-KE", {
                     hour: "2-digit",
                     minute: "2-digit",
                     timeZone: "Africa/Nairobi"
-                })} â€” KES ${fee.toLocaleString("en-KE")}`;
+                })} \u2014 KES ${fee.toLocaleString("en-KE")}`;
 
             availabilitySlotList
                 .querySelectorAll(".select-availability-slot")
