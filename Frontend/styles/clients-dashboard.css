@@ -2443,3 +2443,69 @@ a {
     line-height: 1.5;
     color: var(--text-medium, #66788A);
 }
+
+/* M-Pesa booking action buttons */
+.booking-payment-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+/* Book and Pay button */
+#bookAndPayButton {
+    width: 100%;
+    transition: background-color 0.25s ease,
+                transform 0.2s ease,
+                box-shadow 0.25s ease;
+}
+
+#bookAndPayButton:not(:disabled):hover {
+    background-color: #218838;
+    border-color: #218838;
+    color: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(33, 136, 56, 0.2);
+}
+
+#bookAndPayButton:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+/* Check Existing Payment */
+#checkExistingPaymentButton {
+    width: 100%;
+    background-color: #e8f1fb;
+    color: #0B2D52;
+    border: 1px solid #b8cde5;
+    transition: background-color 0.2s ease;
+}
+
+#checkExistingPaymentButton:hover {
+    background-color: #d4e5f7;
+}
+
+/* Cancel Pending Booking */
+#cancelPendingBookingButton {
+    width: 100%;
+    background-color: #fff0f0;
+    color: #b42318;
+    border: 1px solid #f1b8b5;
+    transition: background-color 0.2s ease;
+}
+
+#cancelPendingBookingButton:hover {
+    background-color: #ffe0df;
+}
+
+/* Respect hidden button states */
+.booking-payment-actions button[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 480px) {
+    .booking-payment-actions {
+        gap: 10px;
+    }
+}

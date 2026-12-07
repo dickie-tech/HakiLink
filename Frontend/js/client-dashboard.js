@@ -730,8 +730,8 @@ function renderLawyers() {
                 Math.max(0, Math.min(5, ratingAverage))
             );
 
-            const stars = "â˜…".repeat(roundedStars) +
-                "â˜†".repeat(5 - roundedStars);
+            const stars = "\u2605".repeat(roundedStars) +
+            "\u2606".repeat(5 - roundedStars);
 
             ratingElement.textContent =
                 `${stars} ${ratingAverage.toFixed(1)}/5 (${ratingCount} ${
@@ -2261,7 +2261,7 @@ async function loadClientAppointments(user) {
                     const option = document.createElement("option");
                     option.value = value;
                     option.textContent =
-                        `${"â˜…".repeat(value)} (${value}/5)`;
+                        `${"\u2605".repeat(value)} (${value}/5)`;
                     ratingSelect.appendChild(option);
                 });
 
