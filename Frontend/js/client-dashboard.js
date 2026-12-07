@@ -1,10 +1,4 @@
 
-/* ============================================
-   HAKILINK CLIENT DASHBOARD
-   Client profile, lawyer directory and
-   consultation requests using Firebase
-============================================ */
-
 import { auth, db } from "./firebase.js";
 
 import {
@@ -57,6 +51,13 @@ const consultationDescription = document.getElementById("consultationDescription
 const consultationFormMessage = document.getElementById("consultationFormMessage");
 const submitConsultationRequest = document.getElementById("submitConsultationRequest");
 const closeConsultationModal = document.getElementById("closeConsultationModal");
+ // Lawyer availability modal
+const availabilityModal = document.getElementById("availabilityModal");
+const availabilityLawyerName = document.getElementById("availabilityLawyerName");
+const availabilitySlotList = document.getElementById("availabilitySlotList");
+const availabilityMessage = document.getElementById("availabilityMessage");
+const selectedSlotSummary = document.getElementById("selectedSlotSummary");
+const closeAvailabilityModal = document.getElementById("closeAvailabilityModal");
 
 // Requests section
 const requestsCard = document.querySelector("#requests .requests-card");
@@ -69,6 +70,8 @@ const requestsCard = document.querySelector("#requests .requests-card");
 let currentClient = null;
 let currentClientName = "";
 let selectedLawyer = null;
+let selectedAvailabilityLawyer = null;
+let selectedAvailabilitySlot = null;
 let lawyers = [];
 let clientRequests = [];
 
@@ -669,6 +672,17 @@ function renderLawyers() {
         requestButton.addEventListener("click", () => {
             openConsultationModal(lawyer);
         });
+        const availabilityButton = createElement(
+            "button",
+            "view-availability-button",
+            "View Available Slots"
+        );
+
+        availabilityButton.type = "button";
+
+        availabilityButton.addEventListener("click", () => {
+            openAvailabilityModal(lawyer);
+        });
 
         const messageButton = createElement(
             "button",
@@ -689,6 +703,7 @@ function renderLawyers() {
             ratingElement,
             description,
             requestButton,
+            availabilityButton,
             messageButton
         );
 
@@ -699,6 +714,211 @@ function renderLawyers() {
 
 
 // ============================================
+// ============================================
+// CLIENT LAWYER AVAILABILITY
+// ============================================
+
+function formatAvailabilityDate(dateValue) {
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) {
+        return "Date unavailable";
+    }
+
+    return date.toLocaleString("en-KE", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Africa/Nairobi"
+    });
+}
+
+
+function openAvailabilityModal(lawyer) {
+    if (!currentClient || !auth.currentUser) {
+        alert("Please log in to view available consultation slots.");
+        return;
+    }
+
+    selectedAvailabilityLawyer = {
+        ...lawyer,
+        uid: lawyer.uid || lawyer.id
+    };
+
+    selectedAvailabilitySlot = null;
+
+    availabilityLawyerName.textContent = lawyer.fullName;
+    availabilitySlotList.replaceChildren();
+    selectedSlotSummary.textContent = "No session selected.";
+    availabilityMessage.textContent = "Loading available sessions...";
+    availabilityModal.hidden = false;
+
+    loadClientAvailability(selectedAvailabilityLawyer.uid);
+}
+
+
+async function loadClientAvailability(lawyerId) {
+    if (!lawyerId || !availabilitySlotList) {
+        return;
+    }
+
+    availabilitySlotList.replaceChildren();
+    availabilityMessage.textContent = "Loading available sessions...";
+
+    try {
+        const idToken = await auth.currentUser.getIdToken();
+
+        const response = await fetch(
+            `/api/manage-lawyer-availability?lawyerId=${encodeURIComponent(lawyerId)}`,
+            {
+                method: "GET",
+                headers: {
+                    "Authorization": `Bearer ${idToken}`
+                }
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || "Could not retrieve available sessions."
+            );
+        }
+
+        const slots = Array.isArray(result.slots) ? result.slots : [];
+
+        if (slots.length === 0) {
+            availabilityMessage.textContent =
+                "This lawyer has not published any available sessions yet.";
+            return;
+        }
+
+        availabilityMessage.textContent =
+            `${slots.length} available session(s). Select one to continue.`;
+
+        slots.forEach((slot) => {
+            const slotCard = createElement("article", "client-availability-slot");
+
+            const dateText = createElement(
+                "p",
+                "client-slot-date",
+                formatAvailabilityDate(slot.startAt)
+            );
+
+            const endText = createElement(
+                "p",
+                "client-slot-end",
+                `Ends: ${formatAvailabilityDate(slot.endAt)}`
+            );
+
+            const fee = Number(slot.consultationFee);
+
+            const feeText = createElement(
+                "p",
+                "client-slot-fee",
+                Number.isFinite(fee)
+                    ? `Consultation fee: KES ${fee.toLocaleString("en-KE")}`
+                    : "Consultation fee unavailable"
+            );
+
+            const selectButton = createElement(
+                "button",
+                "select-availability-slot",
+                "Select this session"
+            );
+
+            selectButton.type = "button";
+
+            selectButton.addEventListener("click", () => {
+                selectedAvailabilitySlot = slot;
+
+                selectedSlotSummary.textContent =
+                    `${formatAvailabilityDate(slot.startAt)} — KES ${fee.toLocaleString("en-KE")}`;
+
+                availabilitySlotList
+                    .querySelectorAll(".select-availability-slot")
+                    .forEach(button => {
+                        button.textContent = "Select this session";
+                        button.classList.remove("selected");
+                    });
+
+                selectButton.textContent = "Selected";
+                selectButton.classList.add("selected");
+            });
+
+            slotCard.append(
+                dateText,
+                endText,
+                feeText,
+                selectButton
+            );
+
+            availabilitySlotList.appendChild(slotCard);
+        });
+
+    } catch (error) {
+        console.error("Client availability loading error:", error);
+
+        availabilityMessage.textContent =
+            error.message ||
+            "Unable to load available sessions. Please try again.";
+    }
+}
+
+
+function closeAvailabilitySelection() {
+    if (availabilityModal) {
+        availabilityModal.hidden = true;
+    }
+
+    selectedAvailabilityLawyer = null;
+    selectedAvailabilitySlot = null;
+
+    if (availabilitySlotList) {
+        availabilitySlotList.replaceChildren();
+    }
+
+    if (selectedSlotSummary) {
+        selectedSlotSummary.textContent = "No session selected.";
+    }
+
+    if (availabilityMessage) {
+        availabilityMessage.textContent = "";
+    }
+}
+
+
+if (closeAvailabilityModal) {
+    closeAvailabilityModal.addEventListener(
+        "click",
+        closeAvailabilitySelection
+    );
+}
+
+
+if (availabilityModal) {
+    availabilityModal.addEventListener("click", (event) => {
+        if (event.target === availabilityModal) {
+            closeAvailabilitySelection();
+        }
+    });
+}
+
+
+document.addEventListener("keydown", (event) => {
+    if (
+        event.key === "Escape" &&
+        availabilityModal &&
+        !availabilityModal.hidden
+    ) {
+        closeAvailabilitySelection();
+    }
+});
+
 // OPEN CONSULTATION REQUEST MODAL
 // ============================================
 

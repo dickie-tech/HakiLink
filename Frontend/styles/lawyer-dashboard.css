@@ -2319,3 +2319,165 @@ button:disabled {
     background: #edf0f3;
     color: #66788a;
 }
+
+
+/* ============================================
+   LAWYER AVAILABILITY MANAGER
+============================================ */
+
+.availability-manager {
+    background: #fff;
+    border: 1px solid #DCE3EA;
+    border-radius: 12px;
+    padding: 24px;
+    margin: 0 0 28px;
+}
+
+.availability-heading h2,
+.availability-slots-heading h3 {
+    color: #0B2D52;
+    margin: 4px 0 8px;
+}
+
+.availability-heading p:not(.eyebrow) {
+    color: #66788A;
+    margin-top: 0;
+}
+
+.availability-form {
+    margin-top: 22px;
+}
+
+.availability-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.availability-fields label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: #10243A;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.availability-fields input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 11px 12px;
+    border: 1px solid #DCE3EA;
+    border-radius: 7px;
+    font: inherit;
+}
+
+.availability-submit,
+.availability-refresh {
+    border: 0;
+    border-radius: 7px;
+    background: #0B2D52;
+    color: #fff;
+    padding: 11px 16px;
+    margin-top: 16px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.availability-submit:disabled,
+.availability-cancel:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.availability-message {
+    min-height: 20px;
+    font-size: 13px;
+}
+
+.availability-message.success {
+    color: #187548;
+}
+
+.availability-message.error {
+    color: #B42318;
+}
+
+.availability-slots-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 24px;
+    border-top: 1px solid #DCE3EA;
+    padding-top: 18px;
+}
+
+.availability-refresh {
+    margin-top: 0;
+    background: #F2D36A;
+    color: #10243A;
+}
+
+.availability-slots-list {
+    display: grid;
+    gap: 12px;
+}
+
+.availability-slot-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 15px;
+    border: 1px solid #DCE3EA;
+    border-radius: 9px;
+}
+
+.availability-slot-details strong {
+    color: #0B2D52;
+}
+
+.availability-slot-details p {
+    margin: 5px 0 0;
+    color: #66788A;
+    font-size: 14px;
+}
+
+.availability-slot-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.availability-status {
+    display: inline-block;
+    border-radius: 20px;
+    padding: 5px 10px;
+    background: #EEF2F6;
+    color: #344054;
+    font-size: 12px;
+    text-transform: capitalize;
+}
+
+.availability-cancel {
+    border: 1px solid #B42318;
+    border-radius: 6px;
+    padding: 7px 10px;
+    background: #fff;
+    color: #B42318;
+    cursor: pointer;
+}
+
+@media (max-width: 760px) {
+    .availability-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .availability-slot-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

@@ -2125,3 +2125,87 @@ a {
     opacity: 0.65;
     cursor: not-allowed;
 }
+/* ============================================
+   CLIENT LAWYER AVAILABILITY SELECTION
+   ============================================ */
+
+.availability-modal {
+    max-width: 650px;
+}
+
+.client-availability-list {
+    display: grid;
+    gap: 12px;
+    margin-top: 18px;
+    max-height: 350px;
+    overflow-y: auto;
+}
+
+.client-availability-slot {
+    padding: 16px;
+    border: 1px solid #DCE3EA;
+    border-radius: 10px;
+    background: #F5F7FA;
+}
+
+.client-availability-slot p {
+    margin: 5px 0;
+}
+
+.client-slot-date {
+    color: #0B2D52;
+    font-weight: 700;
+}
+
+.client-slot-end {
+    color: #66788A;
+    font-size: 13px;
+}
+
+.client-slot-fee {
+    color: #0B2D52;
+    font-weight: 600;
+}
+
+.view-availability-button,
+.select-availability-slot {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border: 1px solid #D9A928;
+    border-radius: 7px;
+    background: #fff;
+    color: #0B2D52;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.view-availability-button:hover,
+.select-availability-slot:hover {
+    background: #F2D36A;
+}
+
+.select-availability-slot.selected {
+    background: #0B2D52;
+    color: #fff;
+    border-color: #0B2D52;
+}
+
+.selected-slot-panel {
+    margin-top: 20px;
+    padding: 14px;
+    border-radius: 9px;
+    background: #F5F7FA;
+    border-left: 4px solid #D9A928;
+}
+
+.selected-slot-panel p {
+    margin-bottom: 0;
+    color: #10243A;
+}
+
+.availability-next-step {
+    margin-top: 14px;
+    color: #66788A;
+    font-size: 13px;
+    line-height: 1.5;
+}

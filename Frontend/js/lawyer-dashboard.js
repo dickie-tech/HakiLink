@@ -1665,6 +1665,191 @@ async function scheduleAppointment(
 
 
 // ============================================
+// ============================================
+// LAWYER AVAILABILITY MANAGEMENT
+// ============================================
+
+async function loadLawyerAvailability() {
+    const container = document.getElementById("lawyerAvailabilityList");
+    if (!container) return;
+
+    container.textContent = "Loading your availability...";
+
+    try {
+        const result = await applicationApi(
+            "manage-lawyer-availability",
+            {},
+            "GET"
+        );
+
+        const slots = Array.isArray(result.slots) ? result.slots : [];
+        container.replaceChildren();
+
+        if (!slots.length) {
+            const empty = document.createElement("p");
+            empty.className = "empty-state";
+            empty.textContent = "You have not published any consultation slots yet.";
+            container.appendChild(empty);
+            return;
+        }
+
+        slots.forEach(slot => {
+            const card = document.createElement("article");
+            card.className = "availability-slot-card";
+
+            const details = document.createElement("div");
+            details.className = "availability-slot-details";
+
+            const date = document.createElement("strong");
+            date.textContent = slot.startAt
+                ? new Date(slot.startAt).toLocaleDateString(undefined, {
+                    weekday: "short",
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric"
+                })
+                : "Date unavailable";
+
+            const time = document.createElement("p");
+            time.textContent = slot.startAt && slot.endAt
+                ? new Date(slot.startAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit"
+                }) + " ? " + new Date(slot.endAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit"
+                })
+                : "Time unavailable";
+
+            const fee = document.createElement("p");
+            fee.textContent = `Fee: ${slot.currency || "KES"} ${Number(slot.consultationFee || 0).toLocaleString()}`;
+
+            details.append(date, time, fee);
+
+            const actions = document.createElement("div");
+            actions.className = "availability-slot-actions";
+
+            const status = document.createElement("span");
+            status.className = "availability-status";
+            status.textContent = String(slot.status || "unknown").replace(/_/g, " ");
+            actions.appendChild(status);
+
+            if (slot.status === "available") {
+                const cancelButton = document.createElement("button");
+                cancelButton.type = "button";
+                cancelButton.className = "availability-cancel";
+                cancelButton.dataset.cancelSlot = slot.id;
+                cancelButton.textContent = "Cancel slot";
+                actions.appendChild(cancelButton);
+            }
+
+            card.append(details, actions);
+            container.appendChild(card);
+        });
+
+    } catch (error) {
+        console.error("Could not load lawyer availability:", error);
+        container.textContent = error.message || "Availability could not be loaded.";
+    }
+}
+
+const lawyerAvailabilityForm = document.getElementById("lawyerAvailabilityForm");
+
+if (lawyerAvailabilityForm) {
+    lawyerAvailabilityForm.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const startInput = document.getElementById("availabilityStart");
+        const endInput = document.getElementById("availabilityEnd");
+        const feeInput = document.getElementById("availabilityFee");
+        const message = document.getElementById("availabilityFormMessage");
+        const submitButton = document.getElementById("publishAvailabilityButton");
+
+        const startAt = new Date(startInput.value);
+        const endAt = new Date(endInput.value);
+        const consultationFee = Number(feeInput.value);
+
+        if (
+            !startInput.value ||
+            !endInput.value ||
+            !Number.isFinite(startAt.getTime()) ||
+            !Number.isFinite(endAt.getTime()) ||
+            !Number.isSafeInteger(consultationFee) ||
+            consultationFee < 1 ||
+            endAt <= startAt
+        ) {
+            message.textContent = "Enter valid start and end times and a whole-number fee.";
+            message.className = "availability-message error";
+            return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.textContent = "Publishing...";
+        message.textContent = "";
+
+        try {
+            const result = await applicationApi("manage-lawyer-availability", {
+                action: "create",
+                startAt: startAt.toISOString(),
+                endAt: endAt.toISOString(),
+                consultationFee
+            });
+
+            message.textContent = result.message || "Availability published successfully.";
+            message.className = "availability-message success";
+            lawyerAvailabilityForm.reset();
+            await loadLawyerAvailability();
+
+        } catch (error) {
+            message.textContent = error.message || "Could not publish this slot.";
+            message.className = "availability-message error";
+        } finally {
+            submitButton.disabled = false;
+            submitButton.textContent = "Publish Available Slot";
+        }
+    });
+}
+
+const availabilityList = document.getElementById("lawyerAvailabilityList");
+
+if (availabilityList) {
+    availabilityList.addEventListener("click", async event => {
+        const button = event.target.closest("[data-cancel-slot]");
+        if (!button) return;
+
+        const slotId = button.dataset.cancelSlot;
+
+        if (!window.confirm("Are you sure you want to cancel this available slot?")) {
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Cancelling...";
+
+        try {
+            const result = await applicationApi("manage-lawyer-availability", {
+                action: "cancel",
+                slotId
+            });
+
+            showMessage(result.message || "Availability slot cancelled.", "success");
+            await loadLawyerAvailability();
+
+        } catch (error) {
+            showMessage(error.message || "Could not cancel this slot.", "error");
+            button.disabled = false;
+            button.textContent = "Cancel slot";
+        }
+    });
+}
+
+const refreshAvailabilityButton = document.getElementById("refreshAvailabilityButton");
+
+if (refreshAvailabilityButton) {
+    refreshAvailabilityButton.addEventListener("click", loadLawyerAvailability);
+}
+
+
 // APPOINTMENTS
 // ============================================
 
@@ -3309,6 +3494,7 @@ onAuthStateChanged(auth, async user => {
         await Promise.allSettled([
             loadRequests(),
             loadAppointments(),
+            loadLawyerAvailability(),
             Promise.resolve().then(() => listenForLawyerConversations()),
             loadPublicFirms(),
             loadMyApplications(),

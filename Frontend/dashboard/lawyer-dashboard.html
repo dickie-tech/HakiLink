@@ -278,6 +278,53 @@
               <p>Review the consultations assigned to your account.</p>
             </div>
 
+            <div class="availability-manager">
+              <div class="availability-heading">
+                <div>
+                  <p class="eyebrow">MANAGE YOUR CALENDAR</p>
+                  <h2>Publish Consultation Availability</h2>
+                  <p>Let clients choose from the dates and times you make
+                    available.</p>
+                </div>
+              </div>
+
+              <form id="lawyerAvailabilityForm" class="availability-form">
+                <div class="availability-fields">
+                  <label>
+                    Start date and time
+                    <input type="datetime-local" id="availabilityStart"
+                      required>
+                  </label>
+                  <label>
+                    End date and time
+                    <input type="datetime-local" id="availabilityEnd" required>
+                  </label>
+                  <label>
+                    Consultation fee (KES)
+                    <input type="number" id="availabilityFee" min="1"
+                      max="1000000" step="1" placeholder="e.g. 2000" required>
+                  </label>
+                </div>
+                <button type="submit" id="publishAvailabilityButton"
+                  class="availability-submit">
+                  Publish Available Slot
+                </button>
+                <p id="availabilityFormMessage" class="availability-message"
+                  role="status"></p>
+              </form>
+
+              <div class="availability-slots-heading">
+                <h3>Your Published Slots</h3>
+                <button type="button" id="refreshAvailabilityButton"
+                  class="availability-refresh">
+                  Refresh
+                </button>
+              </div>
+              <div id="lawyerAvailabilityList" class="availability-slots-list">
+                <p class="empty-state">Loading your availability...</p>
+              </div>
+            </div>
+
             <div class="toolbar">
               <input type="search" id="appointmentSearch"
                 placeholder="Search appointments..."
