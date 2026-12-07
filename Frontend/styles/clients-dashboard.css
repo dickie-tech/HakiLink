@@ -2209,3 +2209,198 @@ a {
     font-size: 13px;
     line-height: 1.5;
 }
+
+/* =========================================
+   HAKILINK AVAILABILITY CALENDAR
+========================================= */
+
+.availability-calendar {
+    margin-top: 20px;
+    padding: 18px;
+    border: 1px solid #DCE3EA;
+    border-radius: 12px;
+    background: #FFFFFF;
+}
+
+.availability-calendar-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.availability-calendar-toolbar strong {
+    color: #0B2D52;
+    font-size: 17px;
+    text-align: center;
+}
+
+.calendar-month-button {
+    width: 36px;
+    height: 36px;
+    border: 1px solid #DCE3EA;
+    border-radius: 8px;
+    background: #F5F7FA;
+    color: #0B2D52;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.calendar-month-button:hover:not(:disabled) {
+    background: #F2D36A;
+    border-color: #D9A928;
+}
+
+.calendar-month-button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.availability-calendar-weekdays,
+.availability-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.availability-calendar-weekdays {
+    margin-bottom: 9px;
+}
+
+.availability-calendar-weekdays span {
+    color: #66788A;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.availability-calendar-day,
+.calendar-empty-day {
+    min-width: 0;
+    aspect-ratio: 1 / 1;
+}
+
+.availability-calendar-day {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: #F5F7FA;
+    color: #10243A;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.availability-calendar-day:disabled {
+    color: #AAB4BF;
+    background: #F8F9FB;
+    cursor: not-allowed;
+}
+
+.availability-calendar-day.has-availability {
+    border-color: #D9A928;
+    background: #FFF7DC;
+    color: #0B2D52;
+    font-weight: 700;
+}
+
+.availability-calendar-day.has-availability:hover {
+    background: #F2D36A;
+}
+
+.availability-calendar-day.selected-day {
+    border-color: #0B2D52;
+    background: #0B2D52;
+    color: #FFFFFF;
+}
+
+.availability-calendar-day.today {
+    box-shadow: inset 0 0 0 1px #D9A928;
+}
+
+.availability-selected-date {
+    margin: 18px 0 0;
+    padding-top: 13px;
+    border-top: 1px solid #DCE3EA;
+    color: #0B2D52;
+    font-weight: 700;
+}
+
+.client-availability-list {
+    display: grid;
+    gap: 12px;
+    margin-top: 15px;
+    max-height: 350px;
+    overflow-y: auto;
+}
+
+.client-availability-slot {
+    padding: 16px;
+    border: 1px solid #DCE3EA;
+    border-radius: 10px;
+    background: #F5F7FA;
+}
+
+.client-availability-slot p {
+    margin: 5px 0;
+}
+
+.client-slot-date {
+    color: #0B2D52;
+    font-weight: 700;
+}
+
+.client-slot-end {
+    color: #66788A;
+    font-size: 13px;
+}
+
+.client-slot-fee {
+    color: #0B2D52;
+    font-weight: 600;
+}
+
+.select-availability-slot {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border: 1px solid #D9A928;
+    border-radius: 7px;
+    background: #FFFFFF;
+    color: #0B2D52;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.select-availability-slot:hover {
+    background: #F2D36A;
+}
+
+.select-availability-slot.selected {
+    background: #0B2D52;
+    color: #FFFFFF;
+    border-color: #0B2D52;
+}
+
+@media (max-width: 480px) {
+    .availability-calendar {
+        padding: 12px;
+    }
+
+    .availability-calendar-weekdays,
+    .availability-calendar-grid {
+        gap: 4px;
+    }
+
+    .availability-calendar-day {
+        font-size: 12px;
+        border-radius: 6px;
+    }
+
+    .availability-calendar-toolbar strong {
+        font-size: 14px;
+    }
+}
+
+/* END HAKILINK AVAILABILITY CALENDAR */

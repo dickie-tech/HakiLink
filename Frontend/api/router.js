@@ -30,6 +30,7 @@ const handlers = {
     "admin-users": () => require("./_admin-users.js"),
     "admin-analytics": () => require("./_admin-analytics.js"),
     "manage-lawyer-availability": () => require("./_manage-lawyer-availability.js"),
+    "create-appointment-booking": () => require("./_create-appointment-booking.js"),
     
 };
 
@@ -61,5 +62,6 @@ module.exports = async function handler(req, res) {
         });
     }
 };
+
 
 

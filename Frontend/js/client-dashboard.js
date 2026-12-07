@@ -55,6 +55,11 @@ const closeConsultationModal = document.getElementById("closeConsultationModal")
 const availabilityModal = document.getElementById("availabilityModal");
 const availabilityLawyerName = document.getElementById("availabilityLawyerName");
 const availabilitySlotList = document.getElementById("availabilitySlotList");
+const availabilityCalendarGrid = document.getElementById("availabilityCalendarGrid");
+const availabilityCalendarTitle = document.getElementById("availabilityCalendarTitle");
+const availabilitySelectedDateTitle = document.getElementById("availabilitySelectedDateTitle");
+const previousAvailabilityMonth = document.getElementById("previousAvailabilityMonth");
+const nextAvailabilityMonth = document.getElementById("nextAvailabilityMonth");
 const availabilityMessage = document.getElementById("availabilityMessage");
 const selectedSlotSummary = document.getElementById("selectedSlotSummary");
 const closeAvailabilityModal = document.getElementById("closeAvailabilityModal");
@@ -72,6 +77,10 @@ let currentClientName = "";
 let selectedLawyer = null;
 let selectedAvailabilityLawyer = null;
 let selectedAvailabilitySlot = null;
+
+let availabilitySlots = [];
+let selectedAvailabilityDate = null;
+let availabilityMonth = null;
 let lawyers = [];
 let clientRequests = [];
 
@@ -749,6 +758,9 @@ function openAvailabilityModal(lawyer) {
     };
 
     selectedAvailabilitySlot = null;
+    selectedAvailabilityDate = null;
+    availabilitySlots = [];
+    availabilityMonth = getCurrentNairobiMonth();
 
     availabilityLawyerName.textContent = lawyer.fullName;
     availabilitySlotList.replaceChildren();
@@ -756,17 +768,283 @@ function openAvailabilityModal(lawyer) {
     availabilityMessage.textContent = "Loading available sessions...";
     availabilityModal.hidden = false;
 
+    renderAvailabilityCalendar();
+
     loadClientAvailability(selectedAvailabilityLawyer.uid);
 }
 
 
-async function loadClientAvailability(lawyerId) {
-    if (!lawyerId || !availabilitySlotList) {
+function getNairobiDateParts(value = new Date()) {
+    const date = value instanceof Date ? value : new Date(value);
+
+    if (Number.isNaN(date.getTime())) return null;
+
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Nairobi",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+    }).formatToParts(date);
+
+    const result = {};
+
+    parts.forEach(part => {
+        if (part.type !== "literal") {
+            result[part.type] = Number(part.value);
+        }
+    });
+
+    return result;
+}
+
+function getAvailabilityDateKey(value) {
+    const parts = getNairobiDateParts(value);
+
+    if (!parts) return null;
+
+    return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+}
+
+function getAvailabilitySlotDate(value) {
+    if (value && typeof value === "object") {
+        if (typeof value.toDate === "function") {
+            return value.toDate();
+        }
+
+        const seconds = value.seconds ?? value._seconds;
+
+        if (typeof seconds === "number") {
+            return new Date(seconds * 1000);
+        }
+    }
+
+    return new Date(value);
+}
+
+function getCurrentNairobiMonth() {
+    const parts = getNairobiDateParts();
+    return new Date(parts.year, parts.month - 1, 1);
+}
+
+function formatAvailabilityMonth(date) {
+    return date.toLocaleDateString("en-KE", {
+        month: "long",
+        year: "numeric"
+    });
+}
+
+function formatAvailabilitySelectedDate(dateKey) {
+    if (!dateKey) return "Choose an available date";
+
+    const [year, month, day] = dateKey.split("-").map(Number);
+    const date = new Date(year, month - 1, day);
+
+    return date.toLocaleDateString("en-KE", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+    });
+}
+
+function renderAvailabilityCalendar() {
+    if (!availabilityCalendarGrid || !availabilityMonth) return;
+
+    availabilityCalendarGrid.replaceChildren();
+
+    availabilityCalendarTitle.textContent =
+        formatAvailabilityMonth(availabilityMonth);
+
+    const year = availabilityMonth.getFullYear();
+    const month = availabilityMonth.getMonth();
+
+    const firstDay = new Date(year, month, 1);
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const mondayOffset = (firstDay.getDay() + 6) % 7;
+
+    const todayKey = getAvailabilityDateKey(new Date());
+
+    const availableDateKeys = new Set(
+        availabilitySlots
+            .map(slot => getAvailabilityDateKey(slot.startAt))
+            .filter(Boolean)
+    );
+
+    const totalCells = Math.ceil((mondayOffset + daysInMonth) / 7) * 7;
+
+    for (let index = 0; index < totalCells; index++) {
+        const dayNumber = index - mondayOffset + 1;
+
+        if (dayNumber < 1 || dayNumber > daysInMonth) {
+            availabilityCalendarGrid.appendChild(
+                createElement("div", "calendar-empty-day")
+            );
+            continue;
+        }
+
+        const dateKey =
+            `${year}-${String(month + 1).padStart(2, "0")}-${String(dayNumber).padStart(2, "0")}`;
+
+        const hasAvailability = availableDateKeys.has(dateKey);
+        const isPast = dateKey < todayKey;
+
+        const dayButton = createElement(
+            "button",
+            "availability-calendar-day",
+            String(dayNumber)
+        );
+
+        dayButton.type = "button";
+
+        if (hasAvailability) {
+            dayButton.classList.add("has-availability");
+        }
+
+        if (dateKey === selectedAvailabilityDate) {
+            dayButton.classList.add("selected-day");
+        }
+
+        if (dateKey === todayKey) {
+            dayButton.classList.add("today");
+        }
+
+        if (!hasAvailability || isPast) {
+            dayButton.disabled = true;
+        } else {
+            dayButton.addEventListener("click", () => {
+                selectedAvailabilityDate = dateKey;
+                renderAvailabilityCalendar();
+                renderAvailabilitySlotsForSelectedDate();
+            });
+        }
+
+        availabilityCalendarGrid.appendChild(dayButton);
+    }
+
+    const currentMonth = getCurrentNairobiMonth();
+
+    previousAvailabilityMonth.disabled =
+        availabilityMonth.getFullYear() === currentMonth.getFullYear() &&
+        availabilityMonth.getMonth() === currentMonth.getMonth();
+}
+
+function renderAvailabilitySlotsForSelectedDate() {
+    if (!availabilitySlotList) return;
+
+    availabilitySlotList.replaceChildren();
+
+    availabilitySelectedDateTitle.textContent =
+        formatAvailabilitySelectedDate(selectedAvailabilityDate);
+
+    if (!selectedAvailabilityDate) {
+        availabilityMessage.textContent =
+            "No available sessions have been published yet.";
         return;
     }
 
+    const selectedDateSlots = availabilitySlots
+        .filter(slot =>
+            getAvailabilityDateKey(slot.startAt) === selectedAvailabilityDate
+        )
+        .sort((a, b) =>
+            getAvailabilitySlotDate(a.startAt) -
+            getAvailabilitySlotDate(b.startAt)
+        );
+
+    if (selectedDateSlots.length === 0) {
+        availabilityMessage.textContent =
+            "There are no available sessions on this date.";
+        return;
+    }
+
+    availabilityMessage.textContent =
+        `${selectedDateSlots.length} available session(s) on this date.`;
+
+    selectedDateSlots.forEach(slot => {
+        const slotCard = createElement("article", "client-availability-slot");
+
+        const date = getAvailabilitySlotDate(slot.startAt);
+        const endDate = getAvailabilitySlotDate(slot.endAt);
+        const fee = Number(slot.consultationFee);
+
+        const dateText = createElement(
+            "p",
+            "client-slot-date",
+            date.toLocaleTimeString("en-KE", {
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZone: "Africa/Nairobi"
+            })
+        );
+
+        const endText = createElement(
+            "p",
+            "client-slot-end",
+            `Ends: ${endDate.toLocaleTimeString("en-KE", {
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZone: "Africa/Nairobi"
+            })}`
+        );
+
+        const feeText = createElement(
+            "p",
+            "client-slot-fee",
+            Number.isFinite(fee)
+                ? `Consultation fee: KES ${fee.toLocaleString("en-KE")}`
+                : "Consultation fee unavailable"
+        );
+
+        const selectButton = createElement(
+            "button",
+            "select-availability-slot",
+            selectedAvailabilitySlot?.id === slot.id
+                ? "Selected"
+                : "Select this session"
+        );
+
+        selectButton.type = "button";
+
+        if (selectedAvailabilitySlot?.id === slot.id) {
+            selectButton.classList.add("selected");
+        }
+
+        selectButton.addEventListener("click", () => {
+            selectedAvailabilitySlot = slot;
+
+            selectedSlotSummary.textContent =
+                `${formatAvailabilitySelectedDate(selectedAvailabilityDate)} — ` +
+                `${date.toLocaleTimeString("en-KE", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: "Africa/Nairobi"
+                })} — KES ${fee.toLocaleString("en-KE")}`;
+
+            availabilitySlotList
+                .querySelectorAll(".select-availability-slot")
+                .forEach(button => {
+                    button.textContent = "Select this session";
+                    button.classList.remove("selected");
+                });
+
+            selectButton.textContent = "Selected";
+            selectButton.classList.add("selected");
+        });
+
+        slotCard.append(dateText, endText, feeText, selectButton);
+        availabilitySlotList.appendChild(slotCard);
+    });
+}
+
+async function loadClientAvailability(lawyerId) {
+    if (!lawyerId || !availabilitySlotList) return;
+
+    availabilitySlots = [];
     availabilitySlotList.replaceChildren();
+
     availabilityMessage.textContent = "Loading available sessions...";
+
+    renderAvailabilityCalendar();
 
     try {
         const idToken = await auth.currentUser.getIdToken();
@@ -789,76 +1067,39 @@ async function loadClientAvailability(lawyerId) {
             );
         }
 
-        const slots = Array.isArray(result.slots) ? result.slots : [];
+        availabilitySlots = Array.isArray(result.slots)
+            ? result.slots
+            : [];
 
-        if (slots.length === 0) {
+        const availableDates = [
+            ...new Set(
+                availabilitySlots
+                    .map(slot => getAvailabilityDateKey(slot.startAt))
+                    .filter(Boolean)
+            )
+        ].sort();
+
+        const todayKey = getAvailabilityDateKey(new Date());
+
+        const futureDates = availableDates.filter(date => date >= todayKey);
+
+        selectedAvailabilityDate = futureDates[0] || null;
+
+        if (futureDates.length === 0) {
             availabilityMessage.textContent =
-                "This lawyer has not published any available sessions yet.";
+                "This lawyer has not published any available future sessions yet.";
+
+            availabilitySelectedDateTitle.textContent = "No available dates";
+
+            renderAvailabilityCalendar();
             return;
         }
 
-        availabilityMessage.textContent =
-            `${slots.length} available session(s). Select one to continue.`;
+        const [year, month] = futureDates[0].split("-").map(Number);
+        availabilityMonth = new Date(year, month - 1, 1);
 
-        slots.forEach((slot) => {
-            const slotCard = createElement("article", "client-availability-slot");
-
-            const dateText = createElement(
-                "p",
-                "client-slot-date",
-                formatAvailabilityDate(slot.startAt)
-            );
-
-            const endText = createElement(
-                "p",
-                "client-slot-end",
-                `Ends: ${formatAvailabilityDate(slot.endAt)}`
-            );
-
-            const fee = Number(slot.consultationFee);
-
-            const feeText = createElement(
-                "p",
-                "client-slot-fee",
-                Number.isFinite(fee)
-                    ? `Consultation fee: KES ${fee.toLocaleString("en-KE")}`
-                    : "Consultation fee unavailable"
-            );
-
-            const selectButton = createElement(
-                "button",
-                "select-availability-slot",
-                "Select this session"
-            );
-
-            selectButton.type = "button";
-
-            selectButton.addEventListener("click", () => {
-                selectedAvailabilitySlot = slot;
-
-                selectedSlotSummary.textContent =
-                    `${formatAvailabilityDate(slot.startAt)} — KES ${fee.toLocaleString("en-KE")}`;
-
-                availabilitySlotList
-                    .querySelectorAll(".select-availability-slot")
-                    .forEach(button => {
-                        button.textContent = "Select this session";
-                        button.classList.remove("selected");
-                    });
-
-                selectButton.textContent = "Selected";
-                selectButton.classList.add("selected");
-            });
-
-            slotCard.append(
-                dateText,
-                endText,
-                feeText,
-                selectButton
-            );
-
-            availabilitySlotList.appendChild(slotCard);
-        });
+        renderAvailabilityCalendar();
+        renderAvailabilitySlotsForSelectedDate();
 
     } catch (error) {
         console.error("Client availability loading error:", error);
@@ -869,7 +1110,6 @@ async function loadClientAvailability(lawyerId) {
     }
 }
 
-
 function closeAvailabilitySelection() {
     if (availabilityModal) {
         availabilityModal.hidden = true;
@@ -877,10 +1117,12 @@ function closeAvailabilitySelection() {
 
     selectedAvailabilityLawyer = null;
     selectedAvailabilitySlot = null;
+    selectedAvailabilityDate = null;
+    availabilitySlots = [];
+    availabilityMonth = null;
 
-    if (availabilitySlotList) {
-        availabilitySlotList.replaceChildren();
-    }
+    if (availabilitySlotList) availabilitySlotList.replaceChildren();
+    if (availabilityCalendarGrid) availabilityCalendarGrid.replaceChildren();
 
     if (selectedSlotSummary) {
         selectedSlotSummary.textContent = "No session selected.";
@@ -891,7 +1133,38 @@ function closeAvailabilitySelection() {
     }
 }
 
+if (previousAvailabilityMonth) {
+    previousAvailabilityMonth.addEventListener("click", () => {
+        if (!availabilityMonth) return;
 
+        const currentMonth = getCurrentNairobiMonth();
+
+        const previousMonth = new Date(
+            availabilityMonth.getFullYear(),
+            availabilityMonth.getMonth() - 1,
+            1
+        );
+
+        if (previousMonth < currentMonth) return;
+
+        availabilityMonth = previousMonth;
+        renderAvailabilityCalendar();
+    });
+}
+
+if (nextAvailabilityMonth) {
+    nextAvailabilityMonth.addEventListener("click", () => {
+        if (!availabilityMonth) return;
+
+        availabilityMonth = new Date(
+            availabilityMonth.getFullYear(),
+            availabilityMonth.getMonth() + 1,
+            1
+        );
+
+        renderAvailabilityCalendar();
+    });
+}
 if (closeAvailabilityModal) {
     closeAvailabilityModal.addEventListener(
         "click",

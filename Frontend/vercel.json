@@ -80,6 +80,10 @@
     {
       "source": "/api/manage-lawyer-availability",
       "destination": "/api/router?endpoint=manage-lawyer-availability"
+    },
+    {
+      "source": "/api/create-appointment-booking",
+      "destination": "/api/router?endpoint=create-appointment-booking"
     }
   ]
 }
