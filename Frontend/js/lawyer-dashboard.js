@@ -785,7 +785,7 @@ if (verificationForm) {
             yearsOfExperience > 70
         ) {
             showMessage(
-                "Enter a valid number of years of experience (0â€“70).",
+                "Enter a valid number of years of experience (0\u201370).",
                 "error"
             );
             return;

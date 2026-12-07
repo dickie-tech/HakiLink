@@ -404,7 +404,7 @@ function renderClientNotifications(notifications) {
                 class="notification-item ${unreadClass}"
                 data-notification-id="${escapeNotificationText(notification.id)}"
             >
-                <div class="notification-icon">âš–</div>
+                <div class="notification-icon">\u2696\uFE0F</div>
 
                 <div>
                     <h4>${title}</h4>
@@ -2495,7 +2495,7 @@ function renderClientConversations() {
     if (filtered.length === 0) {
         list.innerHTML = `
             <div class="messages-empty">
-                <span>ðŸ’¬</span>
+                <span>\u2696\uFE0F</span>
                 <h4>No conversations found</h4>
                 <p>Your conversations with lawyers will appear here.</p>
             </div>
@@ -2556,7 +2556,7 @@ function updateClientChatHeader(conversation) {
 
     header.innerHTML = `
         <div class="chat-placeholder">
-            <span>âš–ï¸</span>
+            <span>\u2696\uFE0F</span>
             <div>
                 <h3>${lawyerName}</h3>
                 <p>Secure conversation with your legal professional</p>
@@ -2633,7 +2633,7 @@ function renderClientMessages(messageDocs) {
     if (messageDocs.length === 0) {
         messagesList.innerHTML = `
             <div class="messages-empty">
-                <span>âœ‰ï¸</span>
+                <span>\u2709\uFE0F</span>
                 <h4>No messages yet</h4>
                 <p>Send a message to start the conversation.</p>
             </div>
