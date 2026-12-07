@@ -386,6 +386,7 @@ module.exports = async function handler(req, res) {
                     }
 
                     const booking = bookingSnapshot.data();
+                    const bookingWasCancelled = booking.status === "cancelled";
 
                     if (isTerminalBookingStatus(booking.status)) {
                         return booking.status;
@@ -437,14 +438,16 @@ module.exports = async function handler(req, res) {
                             })
                     }, { merge: true });
 
-                    transaction.update(bookingRef, {
-                        status: "failed",
-                        paymentVerificationStatus: "failed",
-                        failureReason:
-                            verification.result.ResultDesc ||
-                            "Payment failed.",
-                        updatedAt: FieldValue.serverTimestamp()
-                    });
+                    if (!bookingWasCancelled) {
+                        transaction.update(bookingRef, {
+                            status: "failed",
+                            paymentVerificationStatus: "failed",
+                            failureReason:
+                                verification.result.ResultDesc ||
+                                "Payment failed.",
+                            updatedAt: FieldValue.serverTimestamp()
+                        });
+                    }
 
                     // Release only the slot reserved by this booking.
                     if (
@@ -460,7 +463,7 @@ module.exports = async function handler(req, res) {
                         });
                     }
 
-                    return "failed";
+                    return bookingWasCancelled ? "cancelled" : "failed";
                 }
             );
 
@@ -475,9 +478,11 @@ module.exports = async function handler(req, res) {
                 ResultDesc:
                     failureOutcome === "failed"
                         ? "Failed payment processed."
-                        : failureOutcome === "paid"
-                            ? "Booking was already paid; no changes made."
-                            : "Payment requires manual review."
+                        : failureOutcome === "cancelled"
+                            ? "Booking remains cancelled; the payment failed."
+                            : failureOutcome === "paid"
+                                ? "Booking was already paid; no changes made."
+                                : "Payment requires manual review."
             });
         }
 
@@ -531,6 +536,17 @@ module.exports = async function handler(req, res) {
 
                 if (latestBooking.status === "paid") {
                     mismatchFinalStatus = "paid";
+                } else if (latestBooking.status === "cancelled") {
+                    mismatchFinalStatus = "paid_needs_review";
+                    transaction.update(bookingRef, {
+                        latePaymentDetected: true,
+                        paymentVerificationStatus:
+                            "metadata_mismatch_after_cancellation",
+                        reviewReason:
+                            "A Safaricom payment was detected after this booking was cancelled, and its callback metadata requires manual review.",
+                        receiptNumber: receipt || null,
+                        updatedAt: FieldValue.serverTimestamp()
+                    });
                 } else {
                     mismatchFinalStatus = "paid_needs_review";
 
@@ -606,6 +622,43 @@ module.exports = async function handler(req, res) {
             }
 
             const booking = bookingSnapshot.data();
+
+            if (booking.status === "cancelled") {
+                finalStatus = "paid_needs_review";
+
+                transaction.set(paymentRef, {
+                    bookingId,
+                    clientId: booking.clientId,
+                    lawyerId: booking.lawyerId,
+                    amount: booking.amount,
+                    currency: booking.currency || "KES",
+                    checkoutRequestId,
+                    merchantRequestId,
+                    receiptNumber: receipt,
+                    phoneNumber: callbackPhone,
+                    status: "paid_needs_review",
+                    resultCode: "0",
+                    resultDescription:
+                        verification.result.ResultDesc || "Success",
+                    reviewReason:
+                        "Payment succeeded after the client cancelled the booking.",
+                    updatedAt: FieldValue.serverTimestamp(),
+                    ...(paymentSnapshot.exists
+                        ? {}
+                        : { createdAt: FieldValue.serverTimestamp() })
+                }, { merge: true });
+
+                transaction.update(bookingRef, {
+                    latePaymentDetected: true,
+                    paymentVerificationStatus: "verified_after_cancellation",
+                    receiptNumber: receipt,
+                    reviewReason:
+                        "Safaricom confirmed payment after this booking was cancelled. The appointment was not created; manual review and possible refund are required.",
+                    updatedAt: FieldValue.serverTimestamp()
+                });
+
+                return;
+            }
 
             if (booking.status === "paid") {
                 finalStatus = "paid";
