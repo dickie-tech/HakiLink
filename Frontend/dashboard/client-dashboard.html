@@ -976,10 +976,39 @@
           <p id="selectedSlotSummary">No session selected.</p>
         </div>
 
-        <p class="availability-next-step">
-          Payment and appointment confirmation will be available
-          after the booking and M-Pesa integration is completed.
-        </p>
+        <div class="availability-payment-panel">
+          <h3>Book and pay for your session</h3>
+
+          <label for="bookingMpesaPhone">M-Pesa phone number</label>
+          <input
+            type="tel"
+            id="bookingMpesaPhone"
+            placeholder="e.g. 0712345678"
+            inputmode="tel"
+            autocomplete="tel"
+            maxlength="13"
+            required>
+
+          <button
+            type="button"
+            id="bookAndPayButton"
+            class="primary-button"
+            disabled>
+            Book &amp; Pay with M-Pesa
+          </button>
+
+          <button
+            type="button"
+            id="checkExistingPaymentButton"
+            class="secondary-button"
+            hidden>
+            Check Existing Payment
+          </button>
+
+          <p id="bookingPaymentMessage" role="status" aria-live="polite">
+            Select a session to continue.
+          </p>
+        </div>
 
       </div>
     </div>

@@ -1,4 +1,4 @@
-
+﻿
 /* ============================================
    HAKILINK LAWYER DASHBOARD
 ============================================ */
@@ -785,7 +785,7 @@ if (verificationForm) {
             yearsOfExperience > 70
         ) {
             showMessage(
-                "Enter a valid number of years of experience (0–70).",
+                "Enter a valid number of years of experience (0â€“70).",
                 "error"
             );
             return;
@@ -1309,68 +1309,24 @@ function createRequestItem(request, compact = false) {
             );
 
             main.appendChild(scheduledInfo);
-
         } else {
-            const scheduleGroup = element("div", "feedback-group");
+            const availabilityInfo = element("div", "saved-feedback");
 
-            scheduleGroup.appendChild(
-                element("h4", "", "Schedule Appointment")
+            availabilityInfo.appendChild(
+                element("strong", "", "Consultation accepted")
             );
 
-            const dateLabel = element(
-                "label",
-                "feedback-label",
-                "Appointment date"
+            availabilityInfo.appendChild(
+                element(
+                    "p",
+                    "",
+                    "Publish your available consultation sessions in the Availability section. The client can then select a session and complete payment to confirm the appointment."
+                )
             );
 
-            const dateInput = element("input", "feedback-input");
-            dateInput.type = "date";
-            dateInput.min = new Date().toLocaleDateString("en-CA");
-            dateInput.required = true;
-            dateInput.id = `appointment-date-${request.id}`;
-            dateLabel.htmlFor = dateInput.id;
-
-            const timeLabel = element(
-                "label",
-                "feedback-label",
-                "Appointment time"
-            );
-
-            const timeInput = element("input", "feedback-input");
-            timeInput.type = "time";
-            timeInput.required = true;
-            timeInput.id = `appointment-time-${request.id}`;
-            timeLabel.htmlFor = timeInput.id;
-
-            const scheduleButton = element(
-                "button",
-                "small-button accept",
-                "Schedule Appointment"
-            );
-
-            scheduleButton.type = "button";
-
-            scheduleButton.addEventListener("click", () => {
-                scheduleAppointment(
-                    request,
-                    dateInput,
-                    timeInput,
-                    scheduleButton
-                );
-            });
-
-            scheduleGroup.append(
-                dateLabel,
-                dateInput,
-                timeLabel,
-                timeInput,
-                scheduleButton
-            );
-
-            main.appendChild(scheduleGroup);
+            main.appendChild(availabilityInfo);
         }
     }
-
     if (request.lawyerFeedback) {
         const savedFeedback = element("div", "saved-feedback");
 
@@ -1556,115 +1512,6 @@ async function updateRequestStatus(
 }
 
 
-// ============================================
-// SCHEDULE APPOINTMENT
-// ============================================
-
-async function scheduleAppointment(
-    request,
-    dateInput,
-    timeInput,
-    button
-) {
-    if (!currentUser) return;
-
-    if (normaliseStatus(request.status) !== "accepted") {
-        showMessage(
-            "Only accepted consultation requests can be scheduled.",
-            "error"
-        );
-        return;
-    }
-
-    if (!request.clientId) {
-        showMessage(
-            "This request has no client ID. Please check the request document in Firestore.",
-            "error"
-        );
-        return;
-    }
-
-    const date = dateInput.value;
-    const time = timeInput.value;
-
-    if (!date || !time) {
-        showMessage(
-            "Please select an appointment date and time.",
-            "error"
-        );
-        return;
-    }
-
-    const dateTime = new Date(`${date}T${time}`);
-
-    if (Number.isNaN(dateTime.getTime()) || dateTime <= new Date()) {
-        showMessage(
-            "Choose a valid appointment date and time in the future.",
-            "error"
-        );
-        return;
-    }
-
-    button.disabled = true;
-
-    const originalText = button.textContent;
-    button.textContent = "Scheduling...";
-
-    try {
-        const existingQuery = query(
-            collection(db, "appointments"),
-            where("lawyerId", "==", currentUser.uid)
-        );
-
-        const existingSnapshot = await getDocs(existingQuery);
-
-        const alreadyScheduled = existingSnapshot.docs.some(
-            item => item.data().requestId === request.id
-        );
-
-        if (alreadyScheduled) {
-            showMessage(
-                "An appointment already exists for this request.",
-                "error"
-            );
-            return;
-        }
-
-        await addDoc(collection(db, "appointments"), {
-            requestId: request.id,
-            clientId: request.clientId,
-            lawyerId: currentUser.uid,
-            clientName: request.clientName || "HakiLink Client",
-            title: request.subject || "Client consultation",
-            dateTime: Timestamp.fromDate(dateTime),
-            status: "scheduled",
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
-        });
-
-        await loadAppointments();
-
-        showMessage(
-            "Appointment scheduled successfully!",
-            "success"
-        );
-
-    } catch (error) {
-        console.error("Appointment scheduling failed:", error);
-
-        showMessage(
-            `Scheduling failed: ${error.code || "unknown-error"} — ${error.message || "Unknown error"}`,
-            "error"
-        );
-
-    } finally {
-        button.disabled = false;
-        button.textContent = originalText;
-    }
-}
-
-
-// ============================================
 // ============================================
 // LAWYER AVAILABILITY MANAGEMENT
 // ============================================
@@ -2314,7 +2161,7 @@ async function showFirmApplicationForm(firm, card) {
                     element(
                         "small",
                         "",
-                        `${document.documentType.replaceAll("_", " ")} · ${formatFileSize(document.fileSize)}`
+                        `${document.documentType.replaceAll("_", " ")} Â· ${formatFileSize(document.fileSize)}`
                     )
                 );
 

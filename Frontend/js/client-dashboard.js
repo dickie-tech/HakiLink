@@ -1,4 +1,4 @@
-
+﻿
 import { auth, db } from "./firebase.js";
 
 import {
@@ -63,6 +63,71 @@ const nextAvailabilityMonth = document.getElementById("nextAvailabilityMonth");
 const availabilityMessage = document.getElementById("availabilityMessage");
 const selectedSlotSummary = document.getElementById("selectedSlotSummary");
 const closeAvailabilityModal = document.getElementById("closeAvailabilityModal");
+const bookingMpesaPhone = document.getElementById("bookingMpesaPhone");
+const bookAndPayButton = document.getElementById("bookAndPayButton");
+const bookingPaymentMessage = document.getElementById("bookingPaymentMessage");
+const checkExistingPaymentButton = document.getElementById("checkExistingPaymentButton");
+
+let bookingPaymentInProgress = false;
+let activeBookingId = null;
+
+function getPendingBookingStorageKey(uid) {
+    return `hakilink_pending_booking_${uid}`;
+}
+
+function saveActiveBookingId(bookingId) {
+    activeBookingId = bookingId;
+
+    if (!auth.currentUser || !bookingId) return;
+
+    try {
+        sessionStorage.setItem(
+            getPendingBookingStorageKey(auth.currentUser.uid),
+            bookingId
+        );
+    } catch (error) {
+        console.warn("Could not save pending booking reference:", error);
+    }
+
+    if (checkExistingPaymentButton) {
+        checkExistingPaymentButton.hidden = false;
+    }
+}
+
+function restoreActiveBookingId(user) {
+    if (!user) return;
+
+    try {
+        activeBookingId = sessionStorage.getItem(
+            getPendingBookingStorageKey(user.uid)
+        );
+
+        if (checkExistingPaymentButton) {
+            checkExistingPaymentButton.hidden = !activeBookingId;
+        }
+    } catch (error) {
+        console.warn("Could not restore pending booking reference:", error);
+        activeBookingId = null;
+    }
+}
+
+function clearActiveBookingId() {
+    if (auth.currentUser) {
+        try {
+            sessionStorage.removeItem(
+                getPendingBookingStorageKey(auth.currentUser.uid)
+            );
+        } catch (error) {
+            console.warn("Could not clear pending booking reference:", error);
+        }
+    }
+
+    activeBookingId = null;
+
+    if (checkExistingPaymentButton) {
+        checkExistingPaymentButton.hidden = true;
+    }
+}
 
 // Requests section
 const requestsCard = document.querySelector("#requests .requests-card");
@@ -327,7 +392,7 @@ function renderClientNotifications(notifications) {
                 class="notification-item ${unreadClass}"
                 data-notification-id="${escapeNotificationText(notification.id)}"
             >
-                <div class="notification-icon">⚖</div>
+                <div class="notification-icon">âš–</div>
 
                 <div>
                     <h4>${title}</h4>
@@ -653,8 +718,8 @@ function renderLawyers() {
                 Math.max(0, Math.min(5, ratingAverage))
             );
 
-            const stars = "★".repeat(roundedStars) +
-                "☆".repeat(5 - roundedStars);
+            const stars = "â˜…".repeat(roundedStars) +
+                "â˜†".repeat(5 - roundedStars);
 
             ratingElement.textContent =
                 `${stars} ${ratingAverage.toFixed(1)}/5 (${ratingCount} ${
@@ -765,6 +830,30 @@ function openAvailabilityModal(lawyer) {
     availabilityLawyerName.textContent = lawyer.fullName;
     availabilitySlotList.replaceChildren();
     selectedSlotSummary.textContent = "No session selected.";
+    if (bookingMpesaPhone) bookingMpesaPhone.value = "";
+
+    if (activeBookingId) {
+        if (bookingPaymentMessage) {
+            bookingPaymentMessage.textContent =
+                "An existing booking is awaiting payment confirmation. Check its status before making another booking.";
+        }
+
+        if (checkExistingPaymentButton) {
+            checkExistingPaymentButton.hidden = false;
+        }
+
+        if (bookAndPayButton) bookAndPayButton.disabled = true;
+    } else {
+        if (bookingPaymentMessage) {
+            bookingPaymentMessage.textContent = "Select a session to continue.";
+        }
+
+        if (checkExistingPaymentButton) {
+            checkExistingPaymentButton.hidden = true;
+        }
+
+        if (bookAndPayButton) bookAndPayButton.disabled = true;
+    }
     availabilityMessage.textContent = "Loading available sessions...";
     availabilityModal.hidden = false;
 
@@ -913,6 +1002,14 @@ function renderAvailabilityCalendar() {
         } else {
             dayButton.addEventListener("click", () => {
                 selectedAvailabilityDate = dateKey;
+                selectedAvailabilitySlot = null;
+                selectedSlotSummary.textContent = "No session selected.";
+
+                if (bookAndPayButton) bookAndPayButton.disabled = true;
+                if (bookingPaymentMessage) {
+                    bookingPaymentMessage.textContent = "Select a session to continue.";
+                }
+
                 renderAvailabilityCalendar();
                 renderAvailabilitySlotsForSelectedDate();
             });
@@ -1012,13 +1109,19 @@ function renderAvailabilitySlotsForSelectedDate() {
         selectButton.addEventListener("click", () => {
             selectedAvailabilitySlot = slot;
 
+            if (bookAndPayButton) bookAndPayButton.disabled = Boolean(activeBookingId);
+            if (bookingPaymentMessage) {
+                bookingPaymentMessage.textContent =
+                    "Enter your M-Pesa number to request payment.";
+            }
+
             selectedSlotSummary.textContent =
-                `${formatAvailabilitySelectedDate(selectedAvailabilityDate)} — ` +
+                `${formatAvailabilitySelectedDate(selectedAvailabilityDate)} â€” ` +
                 `${date.toLocaleTimeString("en-KE", {
                     hour: "2-digit",
                     minute: "2-digit",
                     timeZone: "Africa/Nairobi"
-                })} — KES ${fee.toLocaleString("en-KE")}`;
+                })} â€” KES ${fee.toLocaleString("en-KE")}`;
 
             availabilitySlotList
                 .querySelectorAll(".select-availability-slot")
@@ -1110,6 +1213,294 @@ async function loadClientAvailability(lawyerId) {
     }
 }
 
+function delay(milliseconds) {
+    return new Promise(resolve => setTimeout(resolve, milliseconds));
+}
+
+async function checkAppointmentBookingStatus(bookingId, idToken) {
+    const response = await fetch(
+        `/api/get-appointment-booking-status?bookingId=${encodeURIComponent(bookingId)}`,
+        {
+            method: "GET",
+            headers: { Authorization: `Bearer ${idToken}` }
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to check payment status.");
+    }
+
+    return result;
+}
+
+async function monitorAppointmentPayment(bookingId, idToken) {
+    for (let attempt = 0; attempt < 36; attempt++) {
+        await delay(5000);
+
+        let result;
+
+        try {
+            result = await checkAppointmentBookingStatus(bookingId, idToken);
+        } catch (error) {
+            console.warn("Payment status check failed:", error);
+            if (bookingPaymentMessage) {
+                bookingPaymentMessage.textContent =
+                    "Still checking your payment. Please do not make another payment.";
+            }
+            continue;
+        }
+
+        if (result.status === "paid") {
+            if (bookingPaymentMessage) {
+                bookingPaymentMessage.textContent =
+                    "Payment verified! Your appointment has been confirmed.";
+            }
+
+            if (bookAndPayButton) bookAndPayButton.disabled = true;
+            clearActiveBookingId();
+            selectedAvailabilitySlot = null;
+
+            if (selectedSlotSummary) {
+                selectedSlotSummary.textContent = "Your appointment is confirmed. Select another session if needed.";
+            }
+
+            if (auth.currentUser) {
+                await loadClientAppointments(auth.currentUser);
+            }
+
+            if (selectedAvailabilityLawyer) {
+                await loadClientAvailability(selectedAvailabilityLawyer.uid);
+            }
+
+            return;
+        }
+
+        if (result.status === "paid_needs_review") {
+            if (bookingPaymentMessage) {
+                bookingPaymentMessage.textContent =
+                    "Payment received but requires verification. Please contact HakiLink support. Do not pay again.";
+            }
+            return;
+        }
+
+        if (["failed", "expired"].includes(result.status)) {
+            if (bookingPaymentMessage) {
+                bookingPaymentMessage.textContent =
+                    "Payment was not completed. Refresh available sessions before trying again.";
+            }
+
+            clearActiveBookingId();
+            selectedAvailabilitySlot = null;
+            if (bookAndPayButton) bookAndPayButton.disabled = true;
+
+            return;
+        }
+
+        if (bookingPaymentMessage) {
+            bookingPaymentMessage.textContent =
+                result.status === "initiation_unknown"
+                    ? "We are checking whether Safaricom received your payment request. Please do not retry yet."
+                    : "Check your phone for the M-Pesa prompt and enter your PIN. Waiting for confirmation...";
+        }
+    }
+
+    if (bookingPaymentMessage) {
+        bookingPaymentMessage.textContent =
+            "Confirmation is taking longer than expected. Booking reference: " +
+            bookingId +
+            ". Please do not make another payment until this booking is resolved.";
+    }
+}
+
+async function checkExistingAppointmentPayment() {
+    if (!activeBookingId || !auth.currentUser) return;
+    if (bookingPaymentInProgress) return;
+
+    bookingPaymentInProgress = true;
+
+    if (checkExistingPaymentButton) {
+        checkExistingPaymentButton.disabled = true;
+    }
+
+    try {
+        const idToken = await auth.currentUser.getIdToken();
+
+        const result = await checkAppointmentBookingStatus(
+            activeBookingId,
+            idToken
+        );
+
+        if (result.status === "paid") {
+            if (bookingPaymentMessage) {
+                bookingPaymentMessage.textContent =
+                    "Payment verified! Your appointment has been confirmed.";
+            }
+
+            clearActiveBookingId();
+            await loadClientAppointments(auth.currentUser);
+            selectedAvailabilitySlot = null;
+
+            if (selectedSlotSummary) {
+                selectedSlotSummary.textContent = "Your appointment is confirmed. Select another session if needed.";
+            }
+
+            if (bookAndPayButton) bookAndPayButton.disabled = true;
+
+            if (selectedAvailabilityLawyer) {
+                await loadClientAvailability(selectedAvailabilityLawyer.uid);
+            }
+
+        } else if (result.status === "paid_needs_review") {
+            if (bookingPaymentMessage) {
+                bookingPaymentMessage.textContent =
+                    "Payment received but requires verification. Please contact HakiLink support. Do not pay again.";
+            }
+
+        } else if (["failed", "expired"].includes(result.status)) {
+            if (bookingPaymentMessage) {
+                bookingPaymentMessage.textContent =
+                    "The previous payment was not completed. Refresh available sessions before booking again.";
+            }
+
+            clearActiveBookingId();
+            selectedAvailabilitySlot = null;
+
+            if (selectedSlotSummary) {
+                selectedSlotSummary.textContent =
+                    "Select an available session again.";
+            }
+
+            if (bookAndPayButton) bookAndPayButton.disabled = true;
+
+            if (selectedAvailabilityLawyer) {
+                await loadClientAvailability(selectedAvailabilityLawyer.uid);
+            }
+
+        } else {
+            if (bookingPaymentMessage) {
+                bookingPaymentMessage.textContent =
+                    "Your payment is still pending. Check your phone for the M-Pesa prompt. Do not submit another payment.";
+            }
+        }
+
+    } catch (error) {
+        console.error("Existing payment status check failed:", error);
+
+        if (bookingPaymentMessage) {
+            bookingPaymentMessage.textContent =
+                error.message || "Unable to check payment status. Please try again.";
+        }
+
+    } finally {
+        bookingPaymentInProgress = false;
+
+        if (checkExistingPaymentButton) {
+            checkExistingPaymentButton.disabled = false;
+        }
+    }
+}
+async function submitAppointmentBooking() {
+    if (bookingPaymentInProgress) return;
+
+    if (activeBookingId) {
+        if (bookingPaymentMessage) {
+            bookingPaymentMessage.textContent =
+                "An existing booking is awaiting payment resolution. Check its status before starting another payment.";
+        }
+
+        if (checkExistingPaymentButton) {
+            checkExistingPaymentButton.hidden = false;
+        }
+
+        if (bookAndPayButton) bookAndPayButton.disabled = true;
+        return;
+    }
+
+    if (!auth.currentUser || !selectedAvailabilityLawyer || !selectedAvailabilitySlot) {
+        if (bookingPaymentMessage) {
+            bookingPaymentMessage.textContent =
+                "Please select an available session first.";
+        }
+        return;
+    }
+
+    const phoneNumber = bookingMpesaPhone?.value.trim() || "";
+
+    if (!/^(?:07|01)\d{8}$|^254(?:7|1)\d{8}$/.test(phoneNumber)) {
+        if (bookingPaymentMessage) {
+            bookingPaymentMessage.textContent =
+                "Enter a valid Kenyan M-Pesa number, e.g. 0712345678.";
+        }
+        bookingMpesaPhone?.focus();
+        return;
+    }
+
+    bookingPaymentInProgress = true;
+    if (bookAndPayButton) bookAndPayButton.disabled = true;
+
+    if (bookingPaymentMessage) {
+        bookingPaymentMessage.textContent = "Starting your secure booking...";
+    }
+
+    try {
+        const idToken = await auth.currentUser.getIdToken();
+
+        const response = await fetch("/api/create-appointment-booking", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${idToken}`
+            },
+            body: JSON.stringify({
+                slotId: selectedAvailabilitySlot.id,
+                phoneNumber
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success || !result.bookingId) {
+            throw new Error(result.message || "Unable to start your booking.");
+        }
+
+        saveActiveBookingId(result.bookingId);
+
+        if (bookingPaymentMessage) {
+            bookingPaymentMessage.textContent =
+                "Payment request received. Check your phone for the M-Pesa prompt.";
+        }
+
+        await monitorAppointmentPayment(result.bookingId, idToken);
+
+    } catch (error) {
+        console.error("Appointment booking error:", error);
+
+        if (bookingPaymentMessage) {
+            bookingPaymentMessage.textContent =
+                error.message || "Unable to start your booking.";
+        }
+
+        if (bookAndPayButton) {
+            bookAndPayButton.disabled = !selectedAvailabilitySlot;
+        }
+
+    } finally {
+        bookingPaymentInProgress = false;
+    }
+}
+
+if (bookAndPayButton) {
+    bookAndPayButton.addEventListener("click", submitAppointmentBooking);
+}
+
+if (checkExistingPaymentButton) {
+    checkExistingPaymentButton.addEventListener(
+        "click",
+        checkExistingAppointmentPayment
+    );
+}
 function closeAvailabilitySelection() {
     if (availabilityModal) {
         availabilityModal.hidden = true;
@@ -1126,6 +1517,12 @@ function closeAvailabilitySelection() {
 
     if (selectedSlotSummary) {
         selectedSlotSummary.textContent = "No session selected.";
+    if (bookingMpesaPhone) bookingMpesaPhone.value = "";
+    if (bookAndPayButton) bookAndPayButton.disabled = true;
+    if (bookingPaymentMessage) {
+        bookingPaymentMessage.textContent = "Select a session to continue.";
+    }
+
     }
 
     if (availabilityMessage) {
@@ -1397,7 +1794,7 @@ if (consultationForm) {
             } finally {
                 submitConsultationRequest.disabled = false;
                 submitConsultationRequest.textContent =
-                    "Submit Request →";
+                    "Submit Request â†’";
             }
         }
     );
@@ -1754,7 +2151,7 @@ async function loadClientAppointments(user) {
                     const option = document.createElement("option");
                     option.value = value;
                     option.textContent =
-                        `${"★".repeat(value)} (${value}/5)`;
+                        `${"â˜…".repeat(value)} (${value}/5)`;
                     ratingSelect.appendChild(option);
                 });
 
@@ -1988,7 +2385,7 @@ function renderClientConversations() {
     if (filtered.length === 0) {
         list.innerHTML = `
             <div class="messages-empty">
-                <span>💬</span>
+                <span>ðŸ’¬</span>
                 <h4>No conversations found</h4>
                 <p>Your conversations with lawyers will appear here.</p>
             </div>
@@ -2049,7 +2446,7 @@ function updateClientChatHeader(conversation) {
 
     header.innerHTML = `
         <div class="chat-placeholder">
-            <span>⚖️</span>
+            <span>âš–ï¸</span>
             <div>
                 <h3>${lawyerName}</h3>
                 <p>Secure conversation with your legal professional</p>
@@ -2126,7 +2523,7 @@ function renderClientMessages(messageDocs) {
     if (messageDocs.length === 0) {
         messagesList.innerHTML = `
             <div class="messages-empty">
-                <span>✉️</span>
+                <span>âœ‰ï¸</span>
                 <h4>No messages yet</h4>
                 <p>Send a message to start the conversation.</p>
             </div>
@@ -2355,6 +2752,7 @@ onAuthStateChanged(auth, async (user) => {
     }
 
     await loadClientProfile(user);
+    restoreActiveBookingId(user);
     listenForClientNotifications(user);
 
     if (!currentClient) {

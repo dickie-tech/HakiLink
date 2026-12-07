@@ -1,4 +1,5 @@
-﻿const { db, auth, admin } = require("./_lib/firebaseAdmin");
+const { db, auth, admin } = require("./_lib/firebaseAdmin");
+const mpesaCallbackHandler = require("./_mpesa-callback.js");
 
 const FieldValue = admin.firestore.FieldValue;
 const Timestamp = admin.firestore.Timestamp;
@@ -316,9 +317,6 @@ module.exports = async function handler(req, res) {
                 throw new Error("The selected session has invalid details.");
             }
 
-            let expiredBookingRef = null;
-            let expiredBookingSnapshot = null;
-
             if (slot.status === "reserved") {
                 const reservationExpiry =
                     slot.reservationExpiresAt?.toDate?.();
@@ -329,26 +327,41 @@ module.exports = async function handler(req, res) {
                     );
                 }
 
-                if (slot.reservationBookingId) {
-                    expiredBookingRef = db.collection("bookings")
-                        .doc(slot.reservationBookingId);
+                if (!slot.reservationBookingId) {
+                    throw new Error(
+                        "This session requires payment reconciliation before it can be released."
+                    );
+                }
 
-                    expiredBookingSnapshot =
-                        await transaction.get(expiredBookingRef);
+                const previousBookingRef = db.collection("bookings")
+                    .doc(slot.reservationBookingId);
+
+                const previousBookingSnapshot =
+                    await transaction.get(previousBookingRef);
+
+                if (!previousBookingSnapshot.exists) {
+                    throw new Error(
+                        "This session requires payment reconciliation before it can be released."
+                    );
+                }
+
+                const previousStatus =
+                    previousBookingSnapshot.data().status;
+
+                if (
+                    !["failed", "expired", "cancelled"].includes(
+                        previousStatus
+                    )
+                ) {
+                    throw new Error(
+                        "The previous payment has not been conclusively resolved. This session cannot yet be released."
+                    );
                 }
             } else if (slot.status !== "available") {
                 throw new Error(
                     "This session is no longer available."
                 );
             }
-
-            if (expiredBookingSnapshot?.exists) {
-                transaction.update(expiredBookingRef, {
-                    status: "expired",
-                    updatedAt: FieldValue.serverTimestamp()
-                });
-            }
-
             bookingDetails = {
                 id: bookingId,
                 clientId: decoded.uid,
@@ -386,6 +399,8 @@ module.exports = async function handler(req, res) {
                 phone
             );
         } catch (error) {
+            const retryExpiry = new Date(Date.now() + 10 * 60 * 1000);
+
             await db.runTransaction(async transaction => {
                 const latestSlot = await transaction.get(slotRef);
                 const latestBooking = await transaction.get(bookingRef);
@@ -395,25 +410,29 @@ module.exports = async function handler(req, res) {
                     latestSlot.data().reservationBookingId === bookingId
                 ) {
                     transaction.update(slotRef, {
-                        status: "available",
-                        reservationBookingId: FieldValue.delete(),
-                        reservationExpiresAt: FieldValue.delete(),
+                        reservationExpiresAt: Timestamp.fromDate(retryExpiry),
                         updatedAt: FieldValue.serverTimestamp()
                     });
                 }
 
                 if (latestBooking.exists) {
                     transaction.update(bookingRef, {
-                        status: "failed",
-                        failureReason: "STK initiation failed",
+                        status: "initiation_unknown",
+                        initiationError:
+                            "STK initiation outcome could not be confirmed.",
+                        reservationExpiresAt: Timestamp.fromDate(retryExpiry),
                         updatedAt: FieldValue.serverTimestamp()
                     });
                 }
             });
 
-            throw error;
+            return send(res, 202, {
+                success: true,
+                bookingId,
+                status: "initiation_unknown",
+                message: "We could not confirm whether the payment prompt was initiated. Your session is temporarily reserved. Check your booking status before trying again."
+            });
         }
-
         await bookingRef.update({
             checkoutRequestId: stkResult.CheckoutRequestID,
             merchantRequestId: stkResult.MerchantRequestID,
@@ -421,6 +440,71 @@ module.exports = async function handler(req, res) {
                 stkResult.ResponseDescription || "",
             updatedAt: FieldValue.serverTimestamp()
         });
+        // Recover a callback that arrived before the checkout ID was saved.
+        try {
+            const unmatchedCallbackRef = db.collection("mpesaUnmatchedCallbacks")
+                .doc(String(stkResult.CheckoutRequestID));
+
+            const unmatchedSnapshot = await unmatchedCallbackRef.get();
+
+            if (unmatchedSnapshot.exists) {
+                const unmatchedCallback = unmatchedSnapshot.data();
+
+                if (
+                    unmatchedCallback.status === "pending" &&
+                    unmatchedCallback.payload
+                ) {
+                    const replayResponse = {
+                        statusCode: 200,
+                        body: null,
+                        setHeader() {},
+                        status(code) {
+                            this.statusCode = code;
+                            return this;
+                        },
+                        json(body) {
+                            this.body = body;
+                            return this;
+                        }
+                    };
+
+                    await mpesaCallbackHandler(
+                        {
+                            method: "POST",
+                            body: unmatchedCallback.payload
+                        },
+                        replayResponse
+                    );
+
+                    const replayDescription =
+                        replayResponse.body?.ResultDesc || "";
+
+                    if (
+                        replayResponse.statusCode === 200 &&
+                        replayResponse.body?.ResultCode === 0 &&
+                        !/still pending/i.test(replayDescription)
+                    ) {
+                        await unmatchedCallbackRef.update({
+                            status: "processed",
+                            processedAt: FieldValue.serverTimestamp(),
+                            updatedAt: FieldValue.serverTimestamp()
+                        });
+                    } else {
+                        await unmatchedCallbackRef.update({
+                            lastReplayAt: FieldValue.serverTimestamp(),
+                            lastReplayResult: replayDescription,
+                            updatedAt: FieldValue.serverTimestamp()
+                        });
+                    }
+                }
+            }
+        } catch (replayError) {
+            // Do not lose the booking response if callback recovery fails.
+            console.error(
+                "Saved M-Pesa callback could not be replayed:",
+                replayError
+            );
+        }
 
         return send(res, 200, {
             success: true,
