@@ -2404,3 +2404,42 @@ a {
 }
 
 /* END HAKILINK AVAILABILITY CALENDAR */
+.availability-payment-panel {
+    margin-top: 22px;
+    padding: 20px;
+    border: 1px solid var(--border, #DCE3EA);
+    border-radius: 12px;
+    background: #F5F7FA;
+}
+
+.availability-payment-panel h3 {
+    margin: 0 0 14px;
+    color: var(--navy, #0B2D52);
+}
+
+.availability-payment-panel label {
+    display: block;
+    margin-bottom: 7px;
+    font-weight: 600;
+}
+
+.availability-payment-panel input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    margin-bottom: 12px;
+    border: 1px solid var(--border, #DCE3EA);
+    border-radius: 8px;
+    font: inherit;
+}
+
+.availability-payment-panel button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+#bookingPaymentMessage {
+    margin: 12px 0 0;
+    line-height: 1.5;
+    color: var(--text-medium, #66788A);
+}

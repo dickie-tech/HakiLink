@@ -1,0 +1,18 @@
+.vercel
+
+# Local environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Firebase service-account credentials
+*service-account*.json
+*firebase-adminsdk*.json
+
+# Local deployment configuration
+.vercel/
+
+# Local backups and recovery files
+*.bak
+*.before-*
+payment-recovery-backup/

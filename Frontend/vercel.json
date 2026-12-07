@@ -84,6 +84,14 @@
     {
       "source": "/api/create-appointment-booking",
       "destination": "/api/router?endpoint=create-appointment-booking"
+    },
+    {
+      "source": "/api/mpesa-callback",
+      "destination": "/api/router?endpoint=mpesa-callback"
+    },
+    {
+      "source": "/api/get-appointment-booking-status",
+      "destination": "/api/router?endpoint=get-appointment-booking-status"
     }
   ]
 }
