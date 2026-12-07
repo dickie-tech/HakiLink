@@ -1,4 +1,5 @@
-﻿const { db, admin } = require("./_lib/firebaseAdmin");
+﻿
+const { db, admin } = require("./_lib/firebaseAdmin");
 
 const FieldValue = admin.firestore.FieldValue;
 
@@ -7,6 +8,7 @@ function normalisePhone(value) {
 
     if (phone.startsWith("+")) phone = phone.slice(1);
     if (phone.startsWith("0")) phone = "254" + phone.slice(1);
+
     if (phone.startsWith("7") || phone.startsWith("1")) {
         phone = "254" + phone;
     }
@@ -58,10 +60,19 @@ function getTimestamp() {
     }).formatToParts(new Date());
 
     const values = {};
-    for (const part of parts) values[part.type] = part.value;
 
-    return values.year + values.month + values.day +
-        values.hour + values.minute + values.second;
+    for (const part of parts) {
+        values[part.type] = part.value;
+    }
+
+    return (
+        values.year +
+        values.month +
+        values.day +
+        values.hour +
+        values.minute +
+        values.second
+    );
 }
 
 async function getAccessToken(config) {
@@ -122,7 +133,10 @@ async function queryStkTransaction(config, checkoutRequestId) {
         );
     }
 
-    if (result.ResultCode === undefined || result.ResultCode === null) {
+    if (
+        result.ResultCode === undefined ||
+        result.ResultCode === null
+    ) {
         return {
             completed: false,
             result
@@ -141,7 +155,9 @@ function getCallbackMetadata(callback) {
     const metadata = {};
 
     for (const item of items) {
-        if (item?.Name) metadata[item.Name] = item.Value;
+        if (item?.Name) {
+            metadata[item.Name] = item.Value;
+        }
     }
 
     return metadata;
@@ -151,9 +167,18 @@ function send(res, status, body) {
     return res.status(status).json(body);
 }
 
+function isTerminalBookingStatus(status) {
+    return [
+        "paid",
+        "paid_needs_review",
+        "failed"
+    ].includes(status);
+}
+
 module.exports = async function handler(req, res) {
     if (req.method !== "POST") {
         res.setHeader("Allow", "POST");
+
         return send(res, 405, {
             ResultCode: 1,
             ResultDesc: "Method not allowed."
@@ -174,10 +199,17 @@ module.exports = async function handler(req, res) {
             });
         }
 
-        const checkoutRequestId = String(callback.CheckoutRequestID);
-        const merchantRequestId = String(callback.MerchantRequestID);
-        // Persist every callback so pending verification can be retried.
-        const callbackEventRef = db.collection("mpesaUnmatchedCallbacks")
+        const checkoutRequestId = String(
+            callback.CheckoutRequestID
+        );
+
+        const merchantRequestId = String(
+            callback.MerchantRequestID
+        );
+
+        // Store every callback for traceability and reconciliation.
+        const callbackEventRef = db
+            .collection("mpesaUnmatchedCallbacks")
             .doc(checkoutRequestId);
 
         async function markCallbackStatus(status) {
@@ -188,8 +220,11 @@ module.exports = async function handler(req, res) {
             }, { merge: true });
         }
 
+        // Save callback before processing it.
         await db.runTransaction(async transaction => {
-            const existingCallback = await transaction.get(callbackEventRef);
+            const existingCallback = await transaction.get(
+                callbackEventRef
+            );
 
             if (!existingCallback.exists) {
                 transaction.create(callbackEventRef, {
@@ -201,7 +236,7 @@ module.exports = async function handler(req, res) {
                     updatedAt: FieldValue.serverTimestamp()
                 });
             } else {
-                // Preserve processed status when Safaricom sends duplicates.
+                // Do not reset a previously processed callback to pending.
                 transaction.update(callbackEventRef, {
                     merchantRequestId,
                     payload: req.body,
@@ -211,7 +246,9 @@ module.exports = async function handler(req, res) {
             }
         });
 
-        let bookingQuery = await db.collection("bookings")
+        // Find the booking associated with this STK checkout.
+        let bookingQuery = await db
+            .collection("bookings")
             .where("checkoutRequestId", "==", checkoutRequestId)
             .limit(1)
             .get();
@@ -222,33 +259,32 @@ module.exports = async function handler(req, res) {
                 checkoutRequestId
             );
 
-            const unmatchedRef = db.collection("mpesaUnmatchedCallbacks")
-                .doc(checkoutRequestId);
-
-            await unmatchedRef.set({
+            await callbackEventRef.set({
                 checkoutRequestId,
                 merchantRequestId,
                 payload: req.body,
+                status: "unmatched",
                 lastReceivedAt: FieldValue.serverTimestamp(),
                 updatedAt: FieldValue.serverTimestamp()
             }, { merge: true });
 
-            // Check again because booking creation may have completed
-            // while this callback was being saved.
-            bookingQuery = await db.collection("bookings")
+            // Check again in case booking creation completed concurrently.
+            bookingQuery = await db
+                .collection("bookings")
                 .where("checkoutRequestId", "==", checkoutRequestId)
                 .limit(1)
                 .get();
 
             if (bookingQuery.empty) {
                 console.log(
-                    "Callback safely stored for later reconciliation:",
+                    "Callback stored for later reconciliation:",
                     checkoutRequestId
                 );
 
                 return send(res, 200, {
                     ResultCode: 0,
-                    ResultDesc: "Callback received and saved for processing."
+                    ResultDesc:
+                        "Callback received and saved for processing."
                 });
             }
         }
@@ -257,18 +293,21 @@ module.exports = async function handler(req, res) {
         const bookingId = bookingRef.id;
         const initialBooking = bookingQuery.docs[0].data();
 
-        if (initialBooking.merchantRequestId !== merchantRequestId) {
+        // Confirm that both Safaricom request references match.
+        if (
+            String(initialBooking.merchantRequestId || "") !==
+            merchantRequestId
+        ) {
+            await markCallbackStatus("reference_mismatch");
+
             return send(res, 400, {
                 ResultCode: 1,
                 ResultDesc: "Transaction reference mismatch."
             });
         }
 
-        if (
-            initialBooking.status === "paid" ||
-            initialBooking.status === "paid_needs_review" ||
-            initialBooking.status === "failed"
-        ) {
+        // Do not process a callback again when the booking is terminal.
+        if (isTerminalBookingStatus(initialBooking.status)) {
             await markCallbackStatus(
                 initialBooking.status === "paid"
                     ? "processed"
@@ -281,9 +320,14 @@ module.exports = async function handler(req, res) {
             });
         }
 
+        if (!initialBooking.slotId) {
+            throw new Error("Booking has no availability slot ID.");
+        }
+
         const config = getConfig();
 
-        // Never trust the callback alone as proof of payment.
+        // Verify the transaction directly with Safaricom.
+        // Never treat the callback payload alone as payment proof.
         const verification = await queryStkTransaction(
             config,
             checkoutRequestId
@@ -296,6 +340,8 @@ module.exports = async function handler(req, res) {
                 updatedAt: FieldValue.serverTimestamp()
             });
 
+            await markCallbackStatus("verification_pending");
+
             return send(res, 200, {
                 ResultCode: 0,
                 ResultDesc: "Payment verification is still pending."
@@ -303,34 +349,73 @@ module.exports = async function handler(req, res) {
         }
 
         const metadata = getCallbackMetadata(callback);
-        const paymentRef = db.collection("payments").doc(bookingId);
-        const slotRef = db.collection("lawyerAvailability")
+
+        const paymentRef = db
+            .collection("payments")
+            .doc(bookingId);
+
+        const slotRef = db
+            .collection("lawyerAvailability")
             .doc(initialBooking.slotId);
-        // One booking can create only one appointment document.
-        const appointmentRef = db.collection("appointments").doc(bookingId);
+
+        // Deterministic ID prevents multiple appointments for one booking.
+        const appointmentRef = db
+            .collection("appointments")
+            .doc(bookingId);
+
+        // -----------------------------------------------------
+        // 1. HANDLE FAILED PAYMENT
+        // -----------------------------------------------------
 
         if (!verification.successful) {
-            const failureOutcome = await db.runTransaction(async transaction => {
-                const bookingSnapshot = await transaction.get(bookingRef);
-                const slotSnapshot = await transaction.get(slotRef);
-                const paymentSnapshot = await transaction.get(paymentRef);
+            const failureOutcome = await db.runTransaction(
+                async transaction => {
+                    const bookingSnapshot =
+                        await transaction.get(bookingRef);
 
-                if (!bookingSnapshot.exists) {
-                    throw new Error("Booking record no longer exists.");
-                }
+                    const slotSnapshot =
+                        await transaction.get(slotRef);
 
-                const booking = bookingSnapshot.data();
+                    const paymentSnapshot =
+                        await transaction.get(paymentRef);
 
-                if (
-                    booking.status === "paid" ||
-                    booking.status === "paid_needs_review" ||
-                    booking.status === "failed"
-                ) {
-                    return booking.status;
-                }
+                    if (!bookingSnapshot.exists) {
+                        throw new Error(
+                            "Booking record no longer exists."
+                        );
+                    }
 
-                if (!paymentSnapshot.exists) {
-                    transaction.create(paymentRef, {
+                    const booking = bookingSnapshot.data();
+                    const bookingWasCancelled = booking.status === "cancelled";
+
+                    if (isTerminalBookingStatus(booking.status)) {
+                        return booking.status;
+                    }
+
+                    // Never overwrite an already successful payment
+                    // with a failed result.
+                    const existingPaymentStatus =
+                        paymentSnapshot.exists
+                            ? paymentSnapshot.data().status
+                            : null;
+
+                    if (
+                        existingPaymentStatus === "paid" ||
+                        existingPaymentStatus === "paid_needs_review"
+                    ) {
+                        transaction.update(bookingRef, {
+                            status: "paid_needs_review",
+                            paymentVerificationStatus:
+                                "conflicting_payment_result",
+                            reviewReason:
+                                "Safaricom returned a failed result, but an existing payment record indicates a successful payment.",
+                            updatedAt: FieldValue.serverTimestamp()
+                        });
+
+                        return "paid_needs_review";
+                    }
+
+                    transaction.set(paymentRef, {
                         bookingId,
                         clientId: booking.clientId,
                         lawyerId: booking.lawyerId,
@@ -339,68 +424,95 @@ module.exports = async function handler(req, res) {
                         checkoutRequestId,
                         merchantRequestId,
                         status: "failed",
-                        resultCode: String(verification.result.ResultCode),
+                        resultCode: String(
+                            verification.result.ResultCode
+                        ),
                         resultDescription:
                             verification.result.ResultDesc || "",
-                        createdAt: FieldValue.serverTimestamp()
-                    });
+                        updatedAt: FieldValue.serverTimestamp(),
+                        ...(paymentSnapshot.exists
+                            ? {}
+                            : {
+                                createdAt:
+                                    FieldValue.serverTimestamp()
+                            })
+                    }, { merge: true });
+
+                    if (!bookingWasCancelled) {
+                        transaction.update(bookingRef, {
+                            status: "failed",
+                            paymentVerificationStatus: "failed",
+                            failureReason:
+                                verification.result.ResultDesc ||
+                                "Payment failed.",
+                            updatedAt: FieldValue.serverTimestamp()
+                        });
+                    }
+
+                    // Release only the slot reserved by this booking.
+                    if (
+                        slotSnapshot.exists &&
+                        slotSnapshot.data().reservationBookingId ===
+                            bookingId
+                    ) {
+                        transaction.update(slotRef, {
+                            status: "available",
+                            reservationBookingId: FieldValue.delete(),
+                            reservationExpiresAt: FieldValue.delete(),
+                            updatedAt: FieldValue.serverTimestamp()
+                        });
+                    }
+
+                    return bookingWasCancelled ? "cancelled" : "failed";
                 }
+            );
 
-                transaction.update(bookingRef, {
-                    status: "failed",
-                    paymentVerificationStatus: "failed",
-                    failureReason:
-                        verification.result.ResultDesc || "Payment failed.",
-                    updatedAt: FieldValue.serverTimestamp()
-                });
-
-                if (
-                    slotSnapshot.exists &&
-                    slotSnapshot.data().reservationBookingId === bookingId
-                ) {
-                    transaction.update(slotRef, {
-                        status: "available",
-                        reservationBookingId: FieldValue.delete(),
-                        reservationExpiresAt: FieldValue.delete(),
-                        updatedAt: FieldValue.serverTimestamp()
-                    });
-                }
-
-                return "failed";
-            });
-
-            const callbackStatus =
+            await markCallbackStatus(
                 failureOutcome === "paid"
                     ? "processed"
-                    : failureOutcome === "paid_needs_review"
-                        ? "paid_needs_review"
-                        : "failed";
-
-            await markCallbackStatus(callbackStatus);
+                    : failureOutcome
+            );
 
             return send(res, 200, {
                 ResultCode: 0,
                 ResultDesc:
-                    failureOutcome === "paid"
-                        ? "Booking was already paid; no changes made."
-                        : failureOutcome === "paid_needs_review"
-                            ? "Booking already requires payment review."
-                            : "Failed payment processed."
+                    failureOutcome === "failed"
+                        ? "Failed payment processed."
+                        : failureOutcome === "cancelled"
+                            ? "Booking remains cancelled; the payment failed."
+                            : failureOutcome === "paid"
+                                ? "Booking was already paid; no changes made."
+                                : "Payment requires manual review."
             });
         }
-        // Cross-check callback metadata against the original booking.
+
+        // -----------------------------------------------------
+        // 2. VERIFY PAYMENT METADATA
+        // -----------------------------------------------------
+
         const callbackAmount = Number(metadata.Amount);
-        const callbackPhone = normalisePhone(metadata.PhoneNumber);
-        const receipt = String(metadata.MpesaReceiptNumber || "");
+
+        const callbackPhone = normalisePhone(
+            metadata.PhoneNumber
+        );
+
+        const receipt = String(
+            metadata.MpesaReceiptNumber || ""
+        );
+
+        const bookingPhone = normalisePhone(
+            initialBooking.phoneNumber
+        );
 
         if (
             !Number.isSafeInteger(callbackAmount) ||
             callbackAmount !== Number(initialBooking.amount) ||
-            callbackPhone !== normalisePhone(initialBooking.phoneNumber) ||
+            !callbackPhone ||
+            callbackPhone !== bookingPhone ||
             !receipt
         ) {
             console.error(
-                "M-Pesa metadata mismatch; booking requires review:",
+                "M-Pesa metadata mismatch:",
                 bookingId
             );
 
@@ -409,6 +521,7 @@ module.exports = async function handler(req, res) {
             await db.runTransaction(async transaction => {
                 const latestBookingSnapshot =
                     await transaction.get(bookingRef);
+
                 const latestPaymentSnapshot =
                     await transaction.get(paymentRef);
 
@@ -418,18 +531,32 @@ module.exports = async function handler(req, res) {
                     );
                 }
 
-                const latestBooking = latestBookingSnapshot.data();
+                const latestBooking =
+                    latestBookingSnapshot.data();
 
                 if (latestBooking.status === "paid") {
                     mismatchFinalStatus = "paid";
+                } else if (latestBooking.status === "cancelled") {
+                    mismatchFinalStatus = "paid_needs_review";
+                    transaction.update(bookingRef, {
+                        latePaymentDetected: true,
+                        paymentVerificationStatus:
+                            "metadata_mismatch_after_cancellation",
+                        reviewReason:
+                            "A Safaricom payment was detected after this booking was cancelled, and its callback metadata requires manual review.",
+                        receiptNumber: receipt || null,
+                        updatedAt: FieldValue.serverTimestamp()
+                    });
                 } else {
                     mismatchFinalStatus = "paid_needs_review";
 
                     transaction.update(bookingRef, {
                         status: "paid_needs_review",
-                        paymentVerificationStatus: "metadata_mismatch",
+                        paymentVerificationStatus:
+                            "metadata_mismatch",
                         reviewReason:
                             "Safaricom payment verification succeeded, but callback metadata did not match the booking.",
+                        receiptNumber: receipt || null,
                         updatedAt: FieldValue.serverTimestamp()
                     });
                 }
@@ -448,7 +575,10 @@ module.exports = async function handler(req, res) {
                     updatedAt: FieldValue.serverTimestamp(),
                     ...(latestPaymentSnapshot.exists
                         ? {}
-                        : { createdAt: FieldValue.serverTimestamp() })
+                        : {
+                            createdAt:
+                                FieldValue.serverTimestamp()
+                        })
                 }, { merge: true });
             });
 
@@ -460,22 +590,75 @@ module.exports = async function handler(req, res) {
 
             return send(res, 200, {
                 ResultCode: 0,
-                ResultDesc: "Payment received and flagged for review."
+                ResultDesc:
+                    "Payment received and flagged for review."
             });
         }
+
+        // -----------------------------------------------------
+        // 3. HANDLE VERIFIED SUCCESSFUL PAYMENT
+        // -----------------------------------------------------
 
         let finalStatus = "paid";
 
         await db.runTransaction(async transaction => {
-            const bookingSnapshot = await transaction.get(bookingRef);
-            const slotSnapshot = await transaction.get(slotRef);
-            const paymentSnapshot = await transaction.get(paymentRef);
+            // Read all relevant documents before performing writes.
+            const bookingSnapshot =
+                await transaction.get(bookingRef);
+
+            const slotSnapshot =
+                await transaction.get(slotRef);
+
+            const paymentSnapshot =
+                await transaction.get(paymentRef);
+
+            const appointmentSnapshot =
+                await transaction.get(appointmentRef);
 
             if (!bookingSnapshot.exists) {
-                throw new Error("Booking record no longer exists.");
+                throw new Error(
+                    "Booking record no longer exists."
+                );
             }
 
             const booking = bookingSnapshot.data();
+
+            if (booking.status === "cancelled") {
+                finalStatus = "paid_needs_review";
+
+                transaction.set(paymentRef, {
+                    bookingId,
+                    clientId: booking.clientId,
+                    lawyerId: booking.lawyerId,
+                    amount: booking.amount,
+                    currency: booking.currency || "KES",
+                    checkoutRequestId,
+                    merchantRequestId,
+                    receiptNumber: receipt,
+                    phoneNumber: callbackPhone,
+                    status: "paid_needs_review",
+                    resultCode: "0",
+                    resultDescription:
+                        verification.result.ResultDesc || "Success",
+                    reviewReason:
+                        "Payment succeeded after the client cancelled the booking.",
+                    updatedAt: FieldValue.serverTimestamp(),
+                    ...(paymentSnapshot.exists
+                        ? {}
+                        : { createdAt: FieldValue.serverTimestamp() })
+                }, { merge: true });
+
+                transaction.update(bookingRef, {
+                    latePaymentDetected: true,
+                    paymentVerificationStatus: "verified_after_cancellation",
+                    receiptNumber: receipt,
+                    reviewReason:
+                        "Safaricom confirmed payment after this booking was cancelled. The appointment was not created; manual review and possible refund are required.",
+                    updatedAt: FieldValue.serverTimestamp()
+                });
+
+                return;
+            }
 
             if (booking.status === "paid") {
                 finalStatus = "paid";
@@ -492,36 +675,70 @@ module.exports = async function handler(req, res) {
                     booking.status
                 )
             ) {
-                throw new Error("Booking is not awaiting payment.");
+                throw new Error(
+                    "Booking is not awaiting payment."
+                );
             }
 
             const slot = slotSnapshot.exists
                 ? slotSnapshot.data()
                 : null;
 
+            const appointmentExists =
+                appointmentSnapshot.exists;
+
+            const existingAppointment = appointmentExists
+                ? appointmentSnapshot.data()
+                : null;
+
+            // Confirm the appointment document, if already present,
+            // belongs to this booking.
+            const existingAppointmentMatches =
+                appointmentExists &&
+                existingAppointment.bookingId === bookingId &&
+                existingAppointment.paymentId === bookingId;
+
             const slotStillReserved =
                 slot &&
                 slot.status === "reserved" &&
                 slot.reservationBookingId === bookingId;
 
-            if (!slotStillReserved) {
+            // Also allow safe completion if a previous transaction
+            // already booked this slot and created this appointment.
+            const slotAlreadyBookedByThisBooking =
+                slot &&
+                slot.status === "booked" &&
+                slot.bookingId === bookingId &&
+                existingAppointmentMatches;
+
+            if (
+                !slotStillReserved &&
+                !slotAlreadyBookedByThisBooking
+            ) {
                 finalStatus = "paid_needs_review";
 
-                if (!paymentSnapshot.exists) {
-                    transaction.create(paymentRef, {
-                        bookingId,
-                        clientId: booking.clientId,
-                        lawyerId: booking.lawyerId,
-                        amount: booking.amount,
-                        currency: booking.currency || "KES",
-                        checkoutRequestId,
-                        merchantRequestId,
-                        receiptNumber: receipt,
-                        phoneNumber: callbackPhone,
-                        status: finalStatus,
-                        createdAt: FieldValue.serverTimestamp()
-                    });
-                }
+                transaction.set(paymentRef, {
+                    bookingId,
+                    clientId: booking.clientId,
+                    lawyerId: booking.lawyerId,
+                    amount: booking.amount,
+                    currency: booking.currency || "KES",
+                    checkoutRequestId,
+                    merchantRequestId,
+                    receiptNumber: receipt,
+                    phoneNumber: callbackPhone,
+                    status: "paid_needs_review",
+                    resultCode: "0",
+                    resultDescription:
+                        verification.result.ResultDesc || "Success",
+                    updatedAt: FieldValue.serverTimestamp(),
+                    ...(paymentSnapshot.exists
+                        ? {}
+                        : {
+                            createdAt:
+                                FieldValue.serverTimestamp()
+                        })
+                }, { merge: true });
 
                 transaction.update(bookingRef, {
                     status: finalStatus,
@@ -535,11 +752,13 @@ module.exports = async function handler(req, res) {
                 return;
             }
 
+            // Retrieve the consultation request before any writes.
             let requestSnapshot = null;
             let requestRef = null;
 
             if (booking.requestId) {
-                requestRef = db.collection("consultationRequests")
+                requestRef = db
+                    .collection("consultationRequests")
                     .doc(booking.requestId);
 
                 requestSnapshot = await transaction.get(requestRef);
@@ -555,21 +774,29 @@ module.exports = async function handler(req, res) {
             ) {
                 finalStatus = "paid_needs_review";
 
-                if (!paymentSnapshot.exists) {
-                    transaction.create(paymentRef, {
-                        bookingId,
-                        clientId: booking.clientId,
-                        lawyerId: booking.lawyerId,
-                        amount: booking.amount,
-                        currency: booking.currency || "KES",
-                        checkoutRequestId,
-                        merchantRequestId,
-                        receiptNumber: receipt,
-                        phoneNumber: callbackPhone,
-                        status: finalStatus,
-                        createdAt: FieldValue.serverTimestamp()
-                    });
-                }
+                // Update existing payment documents too.
+                transaction.set(paymentRef, {
+                    bookingId,
+                    clientId: booking.clientId,
+                    lawyerId: booking.lawyerId,
+                    amount: booking.amount,
+                    currency: booking.currency || "KES",
+                    checkoutRequestId,
+                    merchantRequestId,
+                    receiptNumber: receipt,
+                    phoneNumber: callbackPhone,
+                    status: "paid_needs_review",
+                    resultCode: "0",
+                    resultDescription:
+                        verification.result.ResultDesc || "Success",
+                    updatedAt: FieldValue.serverTimestamp(),
+                    ...(paymentSnapshot.exists
+                        ? {}
+                        : {
+                            createdAt:
+                                FieldValue.serverTimestamp()
+                        })
+                }, { merge: true });
 
                 transaction.update(bookingRef, {
                     status: finalStatus,
@@ -583,8 +810,15 @@ module.exports = async function handler(req, res) {
                 return;
             }
 
-            if (!paymentSnapshot.exists) {
-                transaction.create(paymentRef, {
+            // An appointment document with this ID must belong to
+            // this booking. Never overwrite an unrelated appointment.
+            if (
+                appointmentExists &&
+                !existingAppointmentMatches
+            ) {
+                finalStatus = "paid_needs_review";
+
+                transaction.set(paymentRef, {
                     bookingId,
                     clientId: booking.clientId,
                     lawyerId: booking.lawyerId,
@@ -594,52 +828,104 @@ module.exports = async function handler(req, res) {
                     merchantRequestId,
                     receiptNumber: receipt,
                     phoneNumber: callbackPhone,
-                    status: "paid",
+                    status: "paid_needs_review",
                     resultCode: "0",
                     resultDescription:
                         verification.result.ResultDesc || "Success",
-                    createdAt: FieldValue.serverTimestamp()
+                    updatedAt: FieldValue.serverTimestamp(),
+                    ...(paymentSnapshot.exists
+                        ? {}
+                        : {
+                            createdAt:
+                                FieldValue.serverTimestamp()
+                        })
+                }, { merge: true });
+
+                transaction.update(bookingRef, {
+                    status: finalStatus,
+                    paymentVerificationStatus: "verified",
+                    receiptNumber: receipt,
+                    reviewReason:
+                        "An appointment with the booking ID already exists but does not match this booking.",
+                    updatedAt: FieldValue.serverTimestamp()
+                });
+
+                return;
+            }
+
+            // Create or update the payment record.
+            // This handles both new and previously existing payments.
+            transaction.set(paymentRef, {
+                bookingId,
+                clientId: booking.clientId,
+                lawyerId: booking.lawyerId,
+                amount: booking.amount,
+                currency: booking.currency || "KES",
+                checkoutRequestId,
+                merchantRequestId,
+                receiptNumber: receipt,
+                phoneNumber: callbackPhone,
+                status: "paid",
+                resultCode: "0",
+                resultDescription:
+                    verification.result.ResultDesc || "Success",
+                updatedAt: FieldValue.serverTimestamp(),
+                ...(paymentSnapshot.exists
+                    ? {}
+                    : {
+                        createdAt:
+                            FieldValue.serverTimestamp()
+                    })
+            }, { merge: true });
+
+            // Create the appointment only if it does not already exist.
+            if (!appointmentExists) {
+                transaction.create(appointmentRef, {
+                    requestId: booking.requestId || null,
+                    clientId: booking.clientId,
+                    lawyerId: booking.lawyerId,
+                    clientName:
+                        booking.clientName || "HakiLink Client",
+                    title:
+                        request?.subject || "Client consultation",
+                    dateTime: slot.startAt,
+                    status: "scheduled",
+                    availabilitySlotId: booking.slotId,
+                    bookingId,
+                    paymentId: bookingId,
+                    amountPaid: booking.amount,
+                    currency: booking.currency || "KES",
+                    paymentStatus: "paid",
+                    createdAt: FieldValue.serverTimestamp(),
+                    updatedAt: FieldValue.serverTimestamp()
                 });
             }
 
-            transaction.create(appointmentRef, {
-                requestId: booking.requestId || null,
-                clientId: booking.clientId,
-                lawyerId: booking.lawyerId,
-                clientName: booking.clientName || "HakiLink Client",
-                title: request?.subject || "Client consultation",
-                dateTime: slot.startAt,
-                status: "scheduled",
-                availabilitySlotId: booking.slotId,
-                bookingId,
-                paymentId: bookingId,
-                amountPaid: booking.amount,
-                currency: booking.currency || "KES",
-                paymentStatus: "paid",
-                createdAt: FieldValue.serverTimestamp(),
-                updatedAt: FieldValue.serverTimestamp()
-            });
-
+            // Mark the availability slot as booked.
             transaction.update(slotRef, {
                 status: "booked",
                 bookingId,
                 appointmentId: appointmentRef.id,
-                bookedAt: FieldValue.serverTimestamp(),
+                bookedAt:
+                    slot.bookedAt || FieldValue.serverTimestamp(),
                 reservationBookingId: FieldValue.delete(),
                 reservationExpiresAt: FieldValue.delete(),
                 updatedAt: FieldValue.serverTimestamp()
             });
 
+            // Complete the booking.
             transaction.update(bookingRef, {
                 status: "paid",
                 paymentVerificationStatus: "verified",
                 receiptNumber: receipt,
                 appointmentId: appointmentRef.id,
-                paidAt: FieldValue.serverTimestamp(),
+                paidAt:
+                    booking.paidAt || FieldValue.serverTimestamp(),
                 updatedAt: FieldValue.serverTimestamp()
             });
         });
 
+        // Record the final callback processing result.
         await markCallbackStatus(
             finalStatus === "paid"
                 ? "processed"
@@ -648,13 +934,17 @@ module.exports = async function handler(req, res) {
 
         return send(res, 200, {
             ResultCode: 0,
-            ResultDesc: finalStatus === "paid"
-                ? "Payment verified and appointment confirmed."
-                : "Payment verified and booking flagged for review."
+            ResultDesc:
+                finalStatus === "paid"
+                    ? "Payment verified and appointment confirmed."
+                    : "Payment verified and booking flagged for review."
         });
 
     } catch (error) {
-        console.error("M-Pesa callback processing error:", error);
+        console.error(
+            "M-Pesa callback processing error:",
+            error
+        );
 
         return send(res, 500, {
             ResultCode: 1,
@@ -662,4 +952,3 @@ module.exports = async function handler(req, res) {
         });
     }
 };
-

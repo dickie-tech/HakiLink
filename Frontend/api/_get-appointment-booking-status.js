@@ -62,7 +62,7 @@ module.exports = async function handler(req, res) {
 
         // Retry a saved Safaricom callback for pending bookings.
         if (
-            ["pending_payment", "initiation_unknown"].includes(booking.status)
+            ["pending_payment", "initiation_unknown", "cancelled"].includes(booking.status)
         ) {
             const callbackRef = db.collection("mpesaUnmatchedCallbacks")
                 .doc(String(booking.checkoutRequestId || ""));

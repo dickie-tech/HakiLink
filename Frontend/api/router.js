@@ -31,6 +31,7 @@ const handlers = {
     "admin-analytics": () => require("./_admin-analytics.js"),
     "manage-lawyer-availability": () => require("./_manage-lawyer-availability.js"),
     "create-appointment-booking": () => require("./_create-appointment-booking.js"),
+    "cancel-appointment-booking": () => require("./_cancel-appointment-booking.js"),
     "get-appointment-booking-status": () => require("./_get-appointment-booking-status.js"),
     "mpesa-callback": () => require("./_mpesa-callback.js"),
     

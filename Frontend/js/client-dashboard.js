@@ -67,8 +67,10 @@ const bookingMpesaPhone = document.getElementById("bookingMpesaPhone");
 const bookAndPayButton = document.getElementById("bookAndPayButton");
 const bookingPaymentMessage = document.getElementById("bookingPaymentMessage");
 const checkExistingPaymentButton = document.getElementById("checkExistingPaymentButton");
+const cancelPendingBookingButton = document.getElementById("cancelPendingBookingButton");
 
 let bookingPaymentInProgress = false;
+let bookingCancellationInProgress = false;
 let activeBookingId = null;
 
 function getPendingBookingStorageKey(uid) {
@@ -92,6 +94,9 @@ function saveActiveBookingId(bookingId) {
     if (checkExistingPaymentButton) {
         checkExistingPaymentButton.hidden = false;
     }
+    if (cancelPendingBookingButton) {
+        cancelPendingBookingButton.hidden = false;
+    }
 }
 
 function restoreActiveBookingId(user) {
@@ -104,6 +109,9 @@ function restoreActiveBookingId(user) {
 
         if (checkExistingPaymentButton) {
             checkExistingPaymentButton.hidden = !activeBookingId;
+        }
+        if (cancelPendingBookingButton) {
+            cancelPendingBookingButton.hidden = !activeBookingId;
         }
     } catch (error) {
         console.warn("Could not restore pending booking reference:", error);
@@ -126,6 +134,10 @@ function clearActiveBookingId() {
 
     if (checkExistingPaymentButton) {
         checkExistingPaymentButton.hidden = true;
+    }
+    if (cancelPendingBookingButton) {
+        cancelPendingBookingButton.hidden = true;
+        cancelPendingBookingButton.disabled = false;
     }
 }
 
@@ -1285,6 +1297,20 @@ async function monitorAppointmentPayment(bookingId, idToken) {
             return;
         }
 
+        if (result.status === "cancelled") {
+            clearActiveBookingId();
+            selectedAvailabilitySlot = null;
+            if (bookAndPayButton) bookAndPayButton.disabled = true;
+            if (bookingPaymentMessage) {
+                bookingPaymentMessage.textContent =
+                    "This booking was cancelled. You can select another available session.";
+            }
+            if (selectedAvailabilityLawyer) {
+                await loadClientAvailability(selectedAvailabilityLawyer.uid);
+            }
+            return;
+        }
+
         if (["failed", "expired"].includes(result.status)) {
             if (bookingPaymentMessage) {
                 bookingPaymentMessage.textContent =
@@ -1311,6 +1337,68 @@ async function monitorAppointmentPayment(bookingId, idToken) {
             "Confirmation is taking longer than expected. Booking reference: " +
             bookingId +
             ". Please do not make another payment until this booking is resolved.";
+    }
+}
+
+async function cancelPendingAppointmentBooking() {
+    if (!activeBookingId || !auth.currentUser || bookingCancellationInProgress) return;
+
+    const bookingId = activeBookingId;
+    const confirmed = window.confirm(
+        "Cancel this unpaid booking? Its reserved session will be released so you can book again."
+    );
+
+    if (!confirmed) return;
+
+    bookingCancellationInProgress = true;
+    if (cancelPendingBookingButton) {
+        cancelPendingBookingButton.disabled = true;
+    }
+
+    try {
+        const idToken = await auth.currentUser.getIdToken();
+        const response = await fetch("/api/cancel-appointment-booking", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${idToken}`
+            },
+            body: JSON.stringify({ bookingId })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Unable to cancel this booking.");
+        }
+
+        clearActiveBookingId();
+        selectedAvailabilitySlot = null;
+
+        if (selectedSlotSummary) {
+            selectedSlotSummary.textContent = "Select an available session again.";
+        }
+        if (bookAndPayButton) bookAndPayButton.disabled = true;
+        if (bookingPaymentMessage) {
+            bookingPaymentMessage.textContent =
+                "Your unpaid booking has been cancelled and its session released. You can now book another session.";
+        }
+
+        if (selectedAvailabilityLawyer) {
+            await loadClientAvailability(selectedAvailabilityLawyer.uid);
+        }
+
+    } catch (error) {
+        console.error("Appointment booking cancellation failed:", error);
+        if (bookingPaymentMessage) {
+            bookingPaymentMessage.textContent =
+                error.message || "Unable to cancel this booking. Please try again.";
+        }
+    } finally {
+        bookingCancellationInProgress = false;
+        if (cancelPendingBookingButton) {
+            cancelPendingBookingButton.disabled = false;
+        }
     }
 }
 
@@ -1356,6 +1444,21 @@ async function checkExistingAppointmentPayment() {
             if (bookingPaymentMessage) {
                 bookingPaymentMessage.textContent =
                     "Payment received but requires verification. Please contact HakiLink support. Do not pay again.";
+            }
+
+        } else if (result.status === "cancelled") {
+            clearActiveBookingId();
+            selectedAvailabilitySlot = null;
+            if (bookingPaymentMessage) {
+                bookingPaymentMessage.textContent =
+                    "This booking was cancelled. You can now select another available session.";
+            }
+            if (selectedSlotSummary) {
+                selectedSlotSummary.textContent = "Select an available session again.";
+            }
+            if (bookAndPayButton) bookAndPayButton.disabled = true;
+            if (selectedAvailabilityLawyer) {
+                await loadClientAvailability(selectedAvailabilityLawyer.uid);
             }
 
         } else if (["failed", "expired"].includes(result.status)) {
@@ -1499,6 +1602,13 @@ if (checkExistingPaymentButton) {
     checkExistingPaymentButton.addEventListener(
         "click",
         checkExistingAppointmentPayment
+    );
+}
+
+if (cancelPendingBookingButton) {
+    cancelPendingBookingButton.addEventListener(
+        "click",
+        cancelPendingAppointmentBooking
     );
 }
 function closeAvailabilitySelection() {
