@@ -76,6 +76,10 @@
     {
       "source": "/api/admin-analytics",
       "destination": "/api/router?endpoint=admin-analytics"
+    },
+    {
+      "source": "/api/manage-lawyer-availability",
+      "destination": "/api/router?endpoint=manage-lawyer-availability"
     }
   ]
 }

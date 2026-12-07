@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+
+    <meta charset="UTF-8">
+
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="../assets/hakilink-logo.jpg">
+    <title>Client Dashboard | HakiLink</title>
+
+    <link rel="stylesheet" href="../styles/clients-dashboard.css">
+
+  </head>
+
+  <body>
+
+    <div class="dashboard-layout">
+
+      <!-- ========================================= -->
+      <!-- SIDEBAR -->
+      <!-- ========================================= -->
+
+      <aside class="sidebar" id="sidebar">
+
+        <!-- LOGO -->
+
+        <div class="sidebar-logo">
+
+          <a href="../index.html" class="logo">
+
+            <span class="logo-icon">
+              <img src="../assets/law-icon.png" alt="HakiLink Logo">
+            </span>
+
+            <span>
+              Haki<span>Link</span>
+            </span>
+
+          </a>
+
+        </div>
+
+        <!-- NAVIGATION -->
+
+        <nav class="sidebar-nav">
+
+          <p class="nav-label">
+            MENU
+          </p>
+
+          <a
+            href="#"
+            class="nav-item active">
+
+            <span class="nav-icon">
+              <img src="../assets/home-icon.png" alt="Dashboard">
+            </span>
+
+            <span>
+              Dashboard
+            </span>
+
+          </a>
+
+          <a
+            href="#find-lawyer"
+            class="nav-item">
+
+            <span class="nav-icon">
+              <img src="../assets/law-icon.png" alt="Find a Lawyer">
+            </span>
+
+            <span>
+              Find a Lawyer
+            </span>
+
+          </a>
+
+          <a
+            href="#requests"
+            class="nav-item">
+
+            <span class="nav-icon">
+              <img src="../assets/notes.png" alt="Requests">
+            </span>
+
+            <span>
+              My Requests
+            </span>
+
+            <span class="nav-badge">
+              0
+            </span>
+
+          </a>
+          <a href="#appointments" class="nav-item">
+            <span class="nav-icon">
+              <img src="../assets/consultations.png" alt="Appointments">
+            </span>
+
+            <span>Appointments</span>
+
+            <span class="nav-badge" id="appointmentNavCount">0</span>
+          </a>
+          <a href="#messages" class="nav-item">
+            <span class="nav-icon">
+              <img src="../assets/messages.png" alt="Messages">
+            </span>
+
+            <span>Messages</span>
+
+            <span class="nav-badge" id="messagesNavCount">0</span>
+          </a>
+
+          <p class="nav-label secondary">
+            SUPPORT
+          </p>
+
+          <a
+            href="#ai-assistant"
+            class="nav-item">
+
+            <span class="nav-icon">
+              <img src="../assets/AIassistant.jpg" alt="AI Assistant">
+            </span>
+
+            <span>
+              AI Legal Assistant
+            </span>
+
+          </a>
+
+          <a
+            href="#profile"
+            class="nav-item">
+
+            <span class="nav-icon">
+              <img src="../assets/profile.png" alt="Profile">
+            </span>
+
+            <span>
+              My Profile
+            </span>
+
+          </a>
+
+        </nav>
+
+        <!-- SIDEBAR BOTTOM -->
+
+        <div class="sidebar-bottom">
+
+          <button
+            class="logout-button"
+            id="logoutButton">
+
+            <span>
+              ↪
+            </span>
+
+            Logout
+
+          </button>
+
+        </div>
+
+      </aside>
+
+      <!-- ========================================= -->
+      <!-- MAIN AREA -->
+      <!-- ========================================= -->
+
+      <main class="main-content">
+
+        <!-- TOP BAR -->
+
+        <header class="topbar">
+
+          <button
+            type="button"
+            class="menu-button"
+            id="menuButton"
+            aria-label="Toggle navigation menu"
+            aria-controls="sidebar"
+            aria-expanded="false">
+
+            ☰
+
+          </button>
+
+          <div class="topbar-right">
+
+            <!-- NOTIFICATIONS -->
+
+            <div class="notification-wrapper">
+
+              <button
+                type="button"
+                class="notification-button"
+                id="notificationButton"
+                aria-label="Open notifications"
+                aria-expanded="false"
+                aria-controls="notificationDropdown">
+
+                <img src="../assets/notifications.png" alt>
+
+                <span
+                  class="notification-count"
+                  id="notificationCount"
+                  hidden>
+                  0
+                </span>
+
+              </button>
+
+              <!-- NOTIFICATION DROPDOWN -->
+              <div
+                class="notification-dropdown"
+                id="notificationDropdown"
+                hidden>
+
+                <div class="notification-header">
+                  <div>
+                    <h3>Notifications</h3>
+                    <p id="notificationSubtitle">You're all caught up.</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    id="markAllReadButton">
+                    Mark all read
+                  </button>
+                </div>
+
+                <div
+                  class="notification-list"
+                  id="notificationList">
+
+                  <div class="notification-empty">
+                    <p>No notifications yet.</p>
+                  </div>
+
+                </div>
+
+              </div>
+
+            </div>
+
+            <!-- USER -->
+
+            <div class="user-menu">
+
+              <div class="user-avatar" id="userAvatar">
+                ?
+              </div>
+
+              <div class="user-info">
+
+                <strong id="topbarUserName">
+                  Loading...
+                </strong>
+
+                <span>
+                  Client
+                </span>
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </header>
+
+        <!-- ========================================= -->
+        <!-- DASHBOARD CONTENT -->
+        <!-- ========================================= -->
+
+        <div class="dashboard-content">
+
+          <!-- WELCOME -->
+
+          <section class="welcome-section">
+
+            <div>
+
+              <span class="eyebrow">
+                CLIENT DASHBOARD
+              </span>
+
+              <h1>
+                Welcome back,
+                <span id="welcomeName">
+                  ...
+                </span>
+              </h1>
+
+              <p>
+                Find the right legal professional
+                and manage your legal journey
+                from one place.
+              </p>
+
+            </div>
+
+            <a
+              href="#find-lawyer"
+              class="primary-button">
+
+              Find a Lawyer
+
+              <span>→</span>
+
+            </a>
+
+          </section>
+
+          <!-- ========================================= -->
+          <!-- STATISTICS -->
+          <!-- ========================================= -->
+
+          <section class="stats-grid">
+
+            <div class="stat-card">
+
+              <div class="stat-icon">
+                <img src="../assets/notes.png" alt="Requests">
+              </div>
+
+              <div>
+
+                <span>
+                  Active Requests
+                </span>
+
+                <strong id="activeRequests">
+                  0
+                </strong>
+
+              </div>
+
+            </div>
+
+            <div class="stat-card">
+
+              <div class="stat-icon">
+                <img src="../assets/consultations.png" alt="Consultations">
+              </div>
+
+              <div>
+
+                <span>
+                  Consultations
+                </span>
+
+                <strong id="consultations">
+                  0
+                </strong>
+
+              </div>
+
+            </div>
+
+            <div class="stat-card">
+
+              <div class="stat-icon">
+                <img src="../assets/lawyers.jpg" alt="Lawyer">
+              </div>
+
+              <div>
+
+                <span>
+                  Saved Lawyers
+                </span>
+
+                <strong id="savedLawyers">
+                  0
+                </strong>
+
+              </div>
+
+            </div>
+
+            <div class="stat-card">
+
+              <div class="stat-icon">
+                <img src="../assets/messages.png" alt="Messages">
+              </div>
+
+              <div>
+
+                <span>
+                  Messages
+                </span>
+
+                <strong id="messagesCount">
+                  0
+                </strong>
+
+              </div>
+
+            </div>
+
+          </section>
+
+          <!-- ========================================= -->
+          <!-- FIND LAWYER -->
+          <!-- ========================================= -->
+
+          <section
+            class="dashboard-section"
+            id="find-lawyer">
+
+            <div class="section-header">
+
+              <div>
+
+                <span class="eyebrow">
+                  LEGAL PROFESSIONALS
+                </span>
+
+                <h2>
+                  Find a Lawyer
+                </h2>
+
+                <p>
+                  Connect with a legal professional
+                  who understands your needs.
+                </p>
+
+              </div>
+
+              <button
+                class="text-button">
+
+                View all →
+
+              </button>
+
+            </div>
+
+            <!-- SEARCH -->
+
+            <div class="lawyer-search">
+
+              <div class="search-input">
+
+                <span class="stat-icon">
+                  <img src="../assets/search.png">
+                </span>
+
+                <input
+                  type="text"
+                  id="lawyerSearch"
+                  placeholder="Search lawyers by name or specialty...">
+
+              </div>
+
+              <select id="practiceFilter">
+
+                <option value>
+                  All practice areas
+                </option>
+
+                <option value="Criminal Law">
+                  Criminal Law
+                </option>
+
+                <option value="Family Law">
+                  Family Law
+                </option>
+
+                <option value="Corporate Law">
+                  Corporate Law
+                </option>
+
+                <option value="Property Law">
+                  Property Law
+                </option>
+
+                <option value="Employment Law">
+                  Employment Law
+                </option>
+
+                <option value="Constitutional Law">
+                  Constitutional Law
+                </option>
+
+                <option value="Commercial Law">
+                  Commercial Law
+                </option>
+
+              </select>
+
+            </div>
+
+            <!-- LAWYER CARDS -->
+
+            <div
+              class="lawyers-grid"
+              id="lawyersGrid">
+
+              <div class="empty-state">
+
+                <div class="empty-icon">
+                  <img src="../assets/law-icon.png" alt="Lawyers">
+                </div>
+
+                <h3>
+                  Lawyers will appear here
+                </h3>
+
+                <p>
+                  Once lawyers join HakiLink,
+                  you will be able to find and
+                  connect with them here.
+                </p>
+
+              </div>
+
+            </div>
+
+          </section>
+
+          <!-- ========================================= -->
+          <!-- MY REQUESTS -->
+          <!-- ========================================= -->
+
+          <section
+            class="dashboard-section"
+            id="requests">
+
+            <div class="section-header">
+
+              <div>
+
+                <span class="eyebrow">
+                  YOUR LEGAL JOURNEY
+                </span>
+
+                <h2>
+                  My Legal Requests
+                </h2>
+
+                <p>
+                  Track your requests and
+                  consultations.
+                </p>
+
+              </div>
+
+            </div>
+
+            <div class="requests-card">
+
+              <div class="empty-state">
+
+                <div class="empty-icon">
+                  <img src="../assets/notes.png">
+                </div>
+
+                <h3>
+                  No legal requests yet
+                </h3>
+
+                <p>
+                  When you request assistance
+                  from a lawyer, your requests
+                  will appear here.
+                </p>
+
+                <a
+                  href="#find-lawyer"
+                  class="secondary-button">
+
+                  Find a Lawyer
+
+                </a>
+
+              </div>
+
+            </div>
+
+          </section>
+          <section class="dashboard-section" id="appointments">
+            <div class="section-header">
+              <div>
+                <span class="eyebrow">YOUR CONSULTATIONS</span>
+                <h2>My Appointments</h2>
+                <p>View consultations scheduled by your lawyers.</p>
+              </div>
+            </div>
+
+            <div class="requests-card">
+              <div id="clientAppointmentsList" class="appointments-list">
+                <div class="empty-state">
+                  <h3>Loading appointments...</h3>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================= -->
+          <!-- MESSAGES -->
+          <!-- ========================================= -->
+
+          <section class="dashboard-section" id="messages">
+
+            <div class="section-header">
+              <div>
+                <span class="eyebrow">STAY CONNECTED</span>
+                <h2>Messages</h2>
+                <p>Communicate directly with your legal professionals.</p>
+              </div>
+            </div>
+
+            <div class="messaging-container">
+
+              <!-- CONVERSATION SIDEBAR -->
+
+              <div class="conversations-panel">
+
+                <div class="conversations-header">
+                  <h3>Your Conversations</h3>
+                  <span id="conversationCount">0</span>
+                </div>
+
+                <div class="conversation-search">
+                  <input
+                    type="text"
+                    id="conversationSearch"
+                    placeholder="Search conversations...">
+                </div>
+
+                <div class="conversations-list" id="conversationsList">
+
+                  <div class="messages-empty">
+                    <span>💬</span>
+                    <h4>No conversations yet</h4>
+                    <p>Your conversations with lawyers will appear here.</p>
+                  </div>
+
+                </div>
+
+              </div>
+
+              <!-- CHAT AREA -->
+
+              <div class="chat-panel">
+
+                <!-- CHAT HEADER -->
+
+                <div class="chat-header" id="chatHeader">
+
+                  <div class="chat-placeholder">
+                    <span>⚖️</span>
+                    <div>
+                      <h3>Select a conversation</h3>
+                      <p>Choose a lawyer to start messaging.</p>
+                    </div>
+                  </div>
+
+                </div>
+
+                <!-- MESSAGES -->
+
+                <div class="messages-list" id="messagesList">
+
+                  <div class="messages-empty">
+                    <span>✉️</span>
+                    <h4>Your messages will appear here</h4>
+                    <p>Select a conversation to view your messages.</p>
+                  </div>
+
+                </div>
+
+                <!-- MESSAGE INPUT -->
+
+                <form class="message-form" id="messageForm">
+
+                  <input
+                    type="text"
+                    id="messageInput"
+                    placeholder="Select a conversation first..."
+                    autocomplete="off"
+                    disabled>
+
+                  <button
+                    type="submit"
+                    id="sendMessageButton"
+                    disabled>
+                    Send →
+                  </button>
+
+                </form>
+              </div>
+
+            </div>
+
+          </section>
+
+          <!-- ========================================= -->
+          <!-- AI ASSISTANT -->
+          <!-- ========================================= -->
+
+          <section
+            class="ai-section"
+            id="ai-assistant">
+
+            <div class="ai-content">
+
+              <span class="ai-badge">
+                HAKILINK AI
+              </span>
+
+              <h2>
+                Need quick legal guidance?
+              </h2>
+
+              <p>
+                Get general legal information,
+                understand legal concepts and
+                learn about your options with
+                the HakiLink AI Legal Assistant.
+              </p>
+
+              <button class="ai-button">
+
+                Ask the AI Assistant
+
+                <span>→</span>
+
+              </button>
+
+            </div>
+
+            <div class="ai-visual">
+
+              <div class="ai-circle">
+                <img src="../assets/AIassistant.jpg" alt="AI Assistant">
+              </div>
+
+            </div>
+
+          </section>
+
+          <!-- ========================================= -->
+          <!-- PROFILE -->
+          <!-- ========================================= -->
+
+          <section
+            class="dashboard-section"
+            id="profile">
+
+            <div class="section-header">
+
+              <div>
+
+                <span class="eyebrow">
+                  ACCOUNT
+                </span>
+
+                <h2>
+                  My Profile
+                </h2>
+
+                <p>
+                  Your HakiLink account information.
+                </p>
+
+              </div>
+
+            </div>
+
+            <div class="profile-card">
+
+              <div class="profile-header">
+
+                <div
+                  class="large-avatar"
+                  id="profileAvatar">
+
+                  ?
+
+                </div>
+
+                <div>
+
+                  <h3 id="profileName">
+                    Loading...
+                  </h3>
+
+                  <span>
+                    HakiLink Client
+                  </span>
+
+                </div>
+
+              </div>
+
+              <div class="profile-details">
+
+                <div class="profile-field">
+
+                  <span>
+                    Full name
+                  </span>
+
+                  <strong id="profileFullName">
+                    Loading...
+                  </strong>
+
+                </div>
+
+                <div class="profile-field">
+
+                  <span>
+                    Email address
+                  </span>
+
+                  <strong id="profileEmail">
+                    Loading...
+                  </strong>
+
+                </div>
+
+                <div class="profile-field">
+
+                  <span>
+                    Phone number
+                  </span>
+
+                  <strong id="profilePhone">
+                    Loading...
+                  </strong>
+
+                </div>
+
+                <div class="profile-field">
+
+                  <span>
+                    Account type
+                  </span>
+
+                  <strong>
+                    Client
+                  </strong>
+
+                </div>
+
+              </div>
+
+            </div>
+
+          </section>
+
+          <!-- FOOTER -->
+
+          <footer class="dashboard-footer">
+
+            <p>
+              © 2026 HakiLink. Connecting people
+              with legal professionals.
+            </p>
+
+            <div>
+
+              <a href="#">
+                Privacy
+              </a>
+
+              <a href="#">
+                Terms
+              </a>
+
+              <a href="#">
+                Help
+              </a>
+
+            </div>
+
+          </footer>
+
+        </div>
+
+      </main>
+
+    </div>
+
+    <!-- ========================================= -->
+    <!-- JAVASCRIPT -->
+    <!-- ========================================= -->
+
+    <!-- Consultation Request Modal -->
+    <div class="modal-overlay" id="consultationModal" hidden>
+      <div class="consultation-modal" role="dialog"
+        aria-modal="true" aria-labelledby="consultationModalTitle">
+
+        <button type="button" class="modal-close"
+          id="closeConsultationModal" aria-label="Close">
+          &times;
+        </button>
+
+        <p class="eyebrow">GET LEGAL ASSISTANCE</p>
+        <h2 id="consultationModalTitle">Request a Consultation</h2>
+
+        <p>Lawyer: <strong id="selectedLawyerName"></strong></p>
+
+        <form id="consultationForm">
+          <label for="consultationSubject">Subject</label>
+          <input
+            type="text"
+            id="consultationSubject"
+            maxlength="120"
+            placeholder="e.g. Property ownership dispute"
+            required>
+
+          <label for="consultationDescription">Describe your legal issue</label>
+          <textarea
+            id="consultationDescription"
+            rows="5"
+            maxlength="3000"
+            placeholder="Briefly explain the assistance you need..."
+            required></textarea>
+
+          <p id="consultationFormMessage" role="status"></p>
+
+          <button type="submit" id="submitConsultationRequest"
+            class="primary-button">
+            Submit Request →
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <script
+      type="module"
+      src="../js/client-dashboard.js">
+    </script>
+
+  </body>
+
+</html>

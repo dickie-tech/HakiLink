@@ -29,6 +29,7 @@ const handlers = {
     require("./_create-admin-verification-document-url.js"),
     "admin-users": () => require("./_admin-users.js"),
     "admin-analytics": () => require("./_admin-analytics.js"),
+    "manage-lawyer-availability": () => require("./_manage-lawyer-availability.js"),
     
 };
 
@@ -60,4 +61,5 @@ module.exports = async function handler(req, res) {
         });
     }
 };
+
 

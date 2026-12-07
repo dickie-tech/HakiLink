@@ -895,6 +895,49 @@
     <!-- ========================================= -->
 
     <!-- Consultation Request Modal -->
+    <!-- CLIENT AVAILABILITY SELECTION MODAL -->
+    <div class="modal-overlay" id="availabilityModal" hidden>
+      <div class="consultation-modal availability-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="availabilityModalTitle">
+
+        <button type="button"
+          class="modal-close"
+          id="closeAvailabilityModal"
+          aria-label="Close">
+          &times;
+        </button>
+
+        <p class="eyebrow">BOOK A CONSULTATION</p>
+
+        <h2 id="availabilityModalTitle">Available Sessions</h2>
+
+        <p>
+          Lawyer:
+          <strong id="availabilityLawyerName"></strong>
+        </p>
+
+        <p id="availabilityMessage" role="status">
+          Loading available sessions...
+        </p>
+
+        <div id="availabilitySlotList"
+          class="client-availability-list">
+        </div>
+
+        <div class="selected-slot-panel">
+          <strong>Selected session</strong>
+          <p id="selectedSlotSummary">No session selected.</p>
+        </div>
+
+        <p class="availability-next-step">
+          Payment and appointment confirmation will be available
+          after the booking and M-Pesa integration is completed.
+        </p>
+
+      </div>
+    </div>
     <div class="modal-overlay" id="consultationModal" hidden>
       <div class="consultation-modal" role="dialog"
         aria-modal="true" aria-labelledby="consultationModalTitle">
