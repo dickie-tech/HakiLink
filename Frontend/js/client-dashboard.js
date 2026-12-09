@@ -2868,6 +2868,8 @@ onAuthStateChanged(auth, async (user) => {
     if (!currentClient) {
         return;
     }
+    await loadAiChatHistory(user);
+
     // Start the client messaging system
     initializeClientMessaging();
     // Load the lawyer directory and the client's requests.
@@ -2959,3 +2961,409 @@ if (menuButton && sidebar) {
     });
 
 }
+
+// ============================================
+// HAKILINK AI LEGAL ASSISTANT
+// ============================================
+
+const aiChatForm = document.getElementById("aiChatForm");
+const aiChatInput = document.getElementById("aiChatInput");
+const aiChatMessages = document.getElementById("aiChatMessages");
+const aiChatStatus = document.getElementById("aiChatStatus");
+const aiSendButton = document.getElementById("aiSendButton");
+const clearAiChatButton = document.getElementById("clearAiChat");
+
+function addAiChatMessage(message, sender) {
+    if (!aiChatMessages) return;
+
+    const messageElement = document.createElement("div");
+    messageElement.className = `ai-message ${sender === "user" ? "user-message" : "assistant-message"}`;
+
+    const avatar = document.createElement("div");
+    avatar.className = "ai-message-avatar";
+    avatar.textContent = sender === "user" ? "YOU" : "AI";
+
+    const content = document.createElement("div");
+    content.className = "ai-message-content";
+
+    const name = document.createElement("strong");
+    name.textContent = sender === "user" ? "You" : "HakiLink AI";
+
+    const responseBody = document.createElement("div");
+    responseBody.className = "ai-message-body";
+    renderAiMarkdown(responseBody, message);
+
+    content.appendChild(name);
+    content.appendChild(responseBody);
+
+    messageElement.appendChild(avatar);
+    messageElement.appendChild(content);
+
+    aiChatMessages.appendChild(messageElement);
+    aiChatMessages.scrollTop = aiChatMessages.scrollHeight;
+
+    return messageElement;
+}
+
+let aiChatHistoryLoadedFor = null;
+
+async function loadAiChatHistory(user) {
+    if (!user || !aiChatMessages) return;
+    if (aiChatHistoryLoadedFor === user.uid) return;
+
+    try {
+        const idToken = await user.getIdToken();
+
+        const response = await fetch("/api/get-ai-chat-history", {
+            method: "GET",
+            headers: {
+                "Authorization": `Bearer ${idToken}`
+            }
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Unable to load chat history.");
+        }
+
+        if (Array.isArray(data.messages) && data.messages.length > 0) {
+            aiChatMessages.replaceChildren();
+
+            data.messages.forEach((message) => {
+                if (typeof message.text !== "string") return;
+
+                const sender = message.role === "user" ? "user" : "assistant";
+                addAiChatMessage(message.text, sender);
+            });
+        }
+
+        aiChatHistoryLoadedFor = user.uid;
+        aiChatStatus.textContent = "";
+
+    } catch (error) {
+        console.error("AI chat history loading error:", error);
+        aiChatStatus.textContent = "Previous chat history could not be loaded.";
+    }
+}
+if (aiChatForm && aiChatInput && aiChatMessages && aiSendButton) {
+
+    aiChatForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const message = aiChatInput.value.trim();
+
+        if (!message) return;
+
+        if (message.length > 4000) {
+            aiChatStatus.textContent = "Your question must not exceed 4,000 characters.";
+            return;
+        }
+
+        const user = auth.currentUser;
+
+        if (!user) {
+            aiChatStatus.textContent = "Please sign in again to use the AI assistant.";
+            return;
+        }
+
+        addAiChatMessage(message, "user");
+
+        aiChatInput.value = "";
+        aiChatStatus.textContent = "HakiLink AI is preparing your response...";
+        aiSendButton.disabled = true;
+
+        let loadingMessage = null;
+
+        try {
+            loadingMessage = addAiChatMessage("Thinking... please wait.", "assistant");
+
+            const idToken = await user.getIdToken();
+
+            const response = await fetch("/api/ai-legal-assistant", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${idToken}`
+                },
+                body: JSON.stringify({ message })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.message || "Unable to get a response from the AI assistant."
+                );
+            }
+
+            if (loadingMessage) {
+                loadingMessage.remove();
+            }
+
+            addAiChatMessage(
+                data.answer || "I could not generate a response. Please try again.",
+                "assistant"
+            );
+
+            aiChatStatus.textContent = "";
+
+        } catch (error) {
+            console.error("HakiLink AI Assistant Error:", error);
+
+            if (loadingMessage) {
+                loadingMessage.remove();
+            }
+
+            aiChatStatus.textContent =
+                error.message || "Something went wrong. Please try again.";
+
+        } finally {
+            aiSendButton.disabled = false;
+            aiChatInput.focus();
+        }
+    });
+
+    // Enter sends the message; Shift + Enter creates a new line.
+    aiChatInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            aiChatForm.requestSubmit();
+        }
+    });
+
+    // Clear the conversation.
+    if (clearAiChatButton) {
+        clearAiChatButton.addEventListener("click", async () => {
+            const user = auth.currentUser;
+
+            if (!user) {
+                aiChatStatus.textContent = "Please sign in again to clear your history.";
+                return;
+            }
+
+            clearAiChatButton.disabled = true;
+            aiSendButton.disabled = true;
+            aiChatStatus.textContent = "Clearing your saved conversation...";
+
+            try {
+                const idToken = await user.getIdToken();
+
+                const response = await fetch("/api/get-ai-chat-history", {
+                    method: "DELETE",
+                    headers: {
+                        "Authorization": `Bearer ${idToken}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(data.message || "Unable to clear chat history.");
+                }
+
+                aiChatMessages.replaceChildren();
+
+                addAiChatMessage(
+                    "Hello! I'm your HakiLink AI Legal Assistant. I can help you understand Kenyan laws, legal procedures, contracts, and general legal concepts. What would you like to know?",
+                    "assistant"
+                );
+
+                aiChatHistoryLoadedFor = user.uid;
+                aiChatStatus.textContent = "Your chat history has been cleared.";
+                aiChatInput.value = "";
+
+            } catch (error) {
+                console.error("AI chat history clearing error:", error);
+                aiChatStatus.textContent =
+                    error.message || "Unable to clear your chat history.";
+            } finally {
+                clearAiChatButton.disabled = false;
+                aiSendButton.disabled = false;
+                aiChatInput.focus();
+            }
+        });
+    }
+}
+
+
+// ============================================
+// SAFE MARKDOWN RENDERER FOR HAKILINK AI
+// ============================================
+
+function normalizeAiText(value) {
+    let text = String(value || "");
+
+    const namedEntities = {
+        amp: "&",
+        lt: "<",
+        gt: ">",
+        quot: '"',
+        apos: "'",
+        nbsp: " "
+    };
+
+    // Decode numeric and common named HTML entities.
+    for (let pass = 0; pass < 2; pass++) {
+        text = text.replace(
+            /&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,
+            (match, entity) => {
+                if (entity[0] !== "#") {
+                    return namedEntities[entity.toLowerCase()] ?? match;
+                }
+
+                const isHex = entity[1].toLowerCase() === "x";
+                const number = parseInt(entity.slice(isHex ? 2 : 1), isHex ? 16 : 10);
+
+                if (
+                    !Number.isFinite(number) ||
+                    number < 0 ||
+                    number > 0x10FFFF ||
+                    (number >= 0xD800 && number <= 0xDFFF)
+                ) {
+                    return match;
+                }
+
+                return String.fromCodePoint(number);
+            }
+        );
+    }
+
+    // Repair common UTF-8 text decoded using the wrong character encoding.
+    const replacements = {
+        "Ã¢Å¡â€“Ã¯Â¸Â": "âš–ï¸",
+        "Ã¢â‚¬â„¢": "â€™",
+        "Ã¢â‚¬Å“": "â€œ",
+        "Ã¢â‚¬Â": "â€",
+        "Ã¢â‚¬â€œ": "â€“",
+        "Ã¢â‚¬â€": "â€”",
+        "Ã¢â‚¬Â¦": "â€¦",
+        "Ã‚Â©": "Â©",
+        "Ã‚Â®": "Â®",
+        "Ã‚ ": " "
+    };
+
+    for (const [broken, corrected] of Object.entries(replacements)) {
+        text = text.split(broken).join(corrected);
+    }
+
+    // Repair the scales-of-justice emoji, including a possible
+    // trailing invisible control character from UTF-8 misdecoding.
+    text = text.replace(
+        /\u00e2\u0161\u2013\u00ef\u00b8[\u0080-\u009f]?/g,
+        "\u2696\uFE0F"
+    );
+    return text;
+}
+function appendAiInlineMarkdown(parent, text) {
+    const pattern = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*]+\*|_[^_]+_)/g;
+    const parts = text.split(pattern);
+
+    parts.forEach(part => {
+        if (!part) return;
+
+        let element = null;
+        let value = part;
+
+        if (/^\*\*.+\*\*$/.test(part) || /^__.+__$/.test(part)) {
+            element = document.createElement("strong");
+            value = part.slice(2, -2);
+        } else if (/^\*.+\*$/.test(part) || /^_.+_$/.test(part)) {
+            element = document.createElement("em");
+            value = part.slice(1, -1);
+        } else if (/^`.+`$/.test(part)) {
+            element = document.createElement("code");
+            value = part.slice(1, -1);
+        }
+
+        if (element) {
+            element.textContent = value;
+            parent.appendChild(element);
+        } else {
+            parent.appendChild(document.createTextNode(part));
+        }
+    });
+}
+
+function renderAiMarkdown(container, markdown) {
+    container.replaceChildren();
+
+    const lines = normalizeAiText(markdown)
+        .replace(/\r\n?/g, "\n")
+        .replace(/\\([\\`*_{}\[\]()#+\-.!|>])/g, "$1")
+        .split("\n");
+
+    let paragraphLines = [];
+    let currentList = null;
+
+    function flushParagraph() {
+        if (!paragraphLines.length) return;
+
+        const paragraph = document.createElement("p");
+        appendAiInlineMarkdown(paragraph, paragraphLines.join(" "));
+        container.appendChild(paragraph);
+        paragraphLines = [];
+    }
+
+    function closeList() {
+        currentList = null;
+    }
+
+    lines.forEach(line => {
+        const trimmed = line.trim();
+
+        if (!trimmed) {
+            flushParagraph();
+            closeList();
+            return;
+        }
+
+        const heading = trimmed.match(/^(#{1,4})\s+(.+)$/);
+
+        if (heading) {
+            flushParagraph();
+            closeList();
+
+            const level = Math.min(heading[1].length + 1, 6);
+            const element = document.createElement(`h${level}`);
+            appendAiInlineMarkdown(element, heading[2]);
+            container.appendChild(element);
+            return;
+        }
+
+        if (/^(---+|___+|\*\*\*+)$/.test(trimmed)) {
+            flushParagraph();
+            closeList();
+            container.appendChild(document.createElement("hr"));
+            return;
+        }
+
+        const unordered = trimmed.match(/^[-*+]\s+(.+)$/);
+        const ordered = trimmed.match(/^\d+[.)]\s+(.+)$/);
+
+        if (unordered || ordered) {
+            flushParagraph();
+
+            const listType = unordered ? "ul" : "ol";
+
+            if (!currentList || currentList.tagName.toLowerCase() !== listType) {
+                closeList();
+                currentList = document.createElement(listType);
+                container.appendChild(currentList);
+            }
+
+            const item = document.createElement("li");
+            appendAiInlineMarkdown(item, (unordered || ordered)[1]);
+            currentList.appendChild(item);
+            return;
+        }
+
+        closeList();
+        paragraphLines.push(trimmed);
+    });
+
+    flushParagraph();
+}
+
+
+

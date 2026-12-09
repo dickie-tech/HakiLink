@@ -1,4 +1,4 @@
-// ========================================
+﻿// ========================================
 // HAKILINK API ROUTER
 // Dispatches existing API endpoint URLs to their original handlers.
 // Each handler is loaded only when its endpoint is requested.
@@ -29,7 +29,11 @@ const handlers = {
     require("./_create-admin-verification-document-url.js"),
     "admin-users": () => require("./_admin-users.js"),
     "admin-analytics": () => require("./_admin-analytics.js"),
-    "manage-lawyer-availability": () => require("./_manage-lawyer-availability.js"),
+    "ai-legal-assistant": () =>
+    require("./_ai-legal-assistant.js"),
+    "get-ai-chat-history": () =>
+    require("./_get-ai-chat-history.js"),
+"manage-lawyer-availability": () => require("./_manage-lawyer-availability.js"),
     "create-appointment-booking": () => require("./_create-appointment-booking.js"),
     "cancel-appointment-booking": () => require("./_cancel-appointment-booking.js"),
     "get-appointment-booking-status": () => require("./_get-appointment-booking-status.js"),

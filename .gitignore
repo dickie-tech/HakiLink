@@ -16,3 +16,4 @@
 *.bak
 *.before-*
 payment-recovery-backup/
+.env*
