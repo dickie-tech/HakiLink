@@ -638,7 +638,7 @@
                 <div class="conversations-list" id="conversationsList">
 
                   <div class="messages-empty">
-                    <span>💬</span>
+                    <span>ðŸ’¬</span>
                     <h4>No conversations yet</h4>
                     <p>Your conversations with lawyers will appear here.</p>
                   </div>
@@ -706,46 +706,67 @@
           <!-- AI ASSISTANT -->
           <!-- ========================================= -->
 
-          <section
-            class="ai-section"
-            id="ai-assistant">
+          <section class="ai-section ai-chat-section" id="ai-assistant">
 
-            <div class="ai-content">
+    <div class="ai-chat-header">
+        <div>
+            <span class="ai-badge">HAKILINK AI</span>
+            <h2>HakiLink AI Legal Assistant</h2>
+            <p>Ask questions about Kenyan law and get clear, accessible legal information.</p>
+        </div>
 
-              <span class="ai-badge">
-                HAKILINK AI
-              </span>
+        <button type="button" class="ai-clear-button" id="clearAiChat">
+            Clear conversation
+        </button>
+    </div>
 
-              <h2>
-                Need quick legal guidance?
-              </h2>
+    <div
+        class="ai-chat-messages"
+        id="aiChatMessages"
+        role="log"
+        aria-live="polite"
+        aria-label="AI conversation">
 
-              <p>
-                Get general legal information,
-                understand legal concepts and
-                learn about your options with
-                the HakiLink AI Legal Assistant.
-              </p>
-
-              <button class="ai-button">
-
-                Ask the AI Assistant
-
-                <span>→</span>
-
-              </button>
-
+        <div class="ai-message assistant-message">
+            <div class="ai-message-avatar">AI</div>
+            <div class="ai-message-content">
+                <strong>HakiLink AI</strong>
+                <p>Hello! I'm your HakiLink AI Legal Assistant. I can help you understand Kenyan laws, legal procedures, contracts, and general legal concepts. What would you like to know?</p>
             </div>
+        </div>
 
-            <div class="ai-visual">
+    </div>
 
-              <div class="ai-circle">
-                <img src="../assets/AIassistant.jpg" alt="AI Assistant">
-              </div>
+    <div class="ai-chat-status" id="aiChatStatus" aria-live="polite"></div>
 
-            </div>
+    <form class="ai-chat-form" id="aiChatForm">
 
-          </section>
+        <label class="sr-only" for="aiChatInput">
+            Enter your legal question
+        </label>
+
+        <textarea
+            id="aiChatInput"
+            name="message"
+            placeholder="Ask a question about Kenyan law..."
+            rows="2"
+            maxlength="4000"
+            required></textarea>
+
+        <button type="submit" id="aiSendButton">
+            Send &#8594;
+        </button>
+
+    </form>
+
+    <p class="ai-legal-disclaimer">
+        <strong>Important:</strong> This assistant provides general legal information,
+        not professional legal advice. Consult a qualified Kenyan advocate for
+        advice concerning your specific circumstances. Avoid sharing confidential
+        personal information.
+    </p>
+
+</section>
 
           <!-- ========================================= -->
           <!-- PROFILE -->
@@ -1072,3 +1093,4 @@
   </body>
 
 </html>
+
