@@ -807,3 +807,62 @@ body {
         grid-template-columns: 1fr;
     }
 }
+
+.lsk-verification-panel {
+    margin-top: 24px;
+    padding: 20px;
+    border: 1px solid #DCE3EA;
+    border-radius: 10px;
+    background: #F5F7FA;
+}
+
+.lsk-verification-panel h3 {
+    color: #0B2D52;
+    margin-bottom: 10px;
+}
+
+.lsk-verification-panel p,
+.lsk-verification-panel small {
+    color: #66788A;
+    line-height: 1.6;
+}
+
+.lsk-verification-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.lsk-verification-links a {
+    color: #0B2D52;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.lsk-verification-panel .detail-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin: 14px 0;
+}
+
+.lsk-verification-panel label {
+    font-weight: 600;
+    color: #10243A;
+}
+
+.lsk-verification-panel input,
+.lsk-verification-panel select,
+.lsk-verification-panel textarea {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #DCE3EA;
+    border-radius: 6px;
+    font: inherit;
+    background: #fff;
+}
+
+.lsk-verification-panel textarea {
+    resize: vertical;
+}

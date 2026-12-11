@@ -191,6 +191,7 @@ async function viewVerificationDocument(entityType, entityId, documentId) {
         showMessage(error.message || "Unable to open document.", "error");
     }
 }
+
 function openReview(type, id) {
     const collection = type === "lawyer" ? lawyers : firms;
 
@@ -229,6 +230,8 @@ function openReview(type, id) {
             "Notes": application.notes
         };
 
+    const currentYear = new Date().getFullYear();
+
     $("modalDetails").innerHTML = `
         <div class="detail-grid">
             ${Object.entries(fields).map(([label, value]) => `
@@ -238,6 +241,87 @@ function openReview(type, id) {
                 </div>
             `).join("")}
         </div>
+
+        ${type === "lawyer" ? `
+            <section class="lsk-verification-panel">
+                <h3>LSK / Practising Certificate Verification</h3>
+
+                <p>
+                    Verify this advocate using the official sources before approval.
+                    Record the result of your checks below.
+                </p>
+
+                <div class="lsk-verification-links">
+                    <a href="https://online.lsk.or.ke/"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Open LSK Advocate Search
+                    </a>
+
+                    <a href="https://jams.court.go.ke/verify-certificate"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Verify Judiciary Practising Certificate
+                    </a>
+                </div>
+
+                <div class="detail-field">
+                    <label for="lskStatus">LSK Advocate Status</label>
+                    <select id="lskStatus" required>
+                        <option value="">Select verified status</option>
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                        <option value="suspended">Suspended</option>
+                        <option value="struck_off">Struck Off</option>
+                        <option value="unknown">Unknown</option>
+                        <option value="deceased">Deceased</option>
+                    </select>
+                </div>
+
+                <div class="detail-field">
+                    <label for="lskVerificationMethod">Verification Method</label>
+                    <select id="lskVerificationMethod" required>
+                        <option value="">Select method</option>
+                        <option value="lsk_search">LSK Advocate Search</option>
+                        <option value="jams_certificate">Judiciary Certificate Verification</option>
+                        <option value="both">Both LSK and Judiciary checks</option>
+                        <option value="direct_lsk_confirmation">Direct LSK Confirmation</option>
+                    </select>
+                </div>
+
+                <div class="detail-field">
+                    <label for="lskCertificateYear">
+                        Practising Certificate Year
+                    </label>
+                    <input
+                        type="number"
+                        id="lskCertificateYear"
+                        min="2020"
+                        max="2100"
+                        value="${currentYear}"
+                        required
+                    >
+                </div>
+
+                <div class="detail-field">
+                    <label for="lskEvidenceReference">
+                        Evidence Reference / Verification Notes
+                    </label>
+                    <textarea
+                        id="lskEvidenceReference"
+                        rows="3"
+                        maxlength="300"
+                        placeholder="Enter the certificate serial number or relevant LSK lookup details..."
+                        required
+                    ></textarea>
+                </div>
+
+                <small>
+                    Approval requires an Active LSK status, a current-year
+                    practising certificate and recorded verification evidence.
+                </small>
+            </section>
+        ` : ""}
     `;
 
     $("modalDocuments").innerHTML = `
@@ -272,10 +356,12 @@ function openReview(type, id) {
     $("reviewModal").classList.remove("hidden");
 }
 
+
 function closeReview() {
     $("reviewModal").classList.add("hidden");
     selectedApplication = null;
 }
+
 
 
 async function reviewApplication(decision) {
@@ -290,6 +376,60 @@ async function reviewApplication(decision) {
         return;
     }
 
+    let lskVerification = null;
+
+    if (type === "lawyer" && decision === "approve") {
+        const status = $("lskStatus")?.value;
+        const method = $("lskVerificationMethod")?.value;
+        const certificateYear = Number($("lskCertificateYear")?.value);
+        const evidenceReference = $("lskEvidenceReference")?.value.trim();
+
+        const currentYear = new Date().getFullYear();
+
+        const allowedMethods = [
+            "lsk_search",
+            "jams_certificate",
+            "both",
+            "direct_lsk_confirmation"
+        ];
+
+        if (status !== "active") {
+            showMessage(
+                "You can only approve an advocate with an Active LSK status.",
+                "error"
+            );
+            return;
+        }
+
+        if (!allowedMethods.includes(method)) {
+            showMessage("Select a valid verification method.", "error");
+            return;
+        }
+
+        if (certificateYear !== currentYear) {
+            showMessage(
+                `The practising certificate must be valid for ${currentYear}.`,
+                "error"
+            );
+            return;
+        }
+
+        if (!evidenceReference || evidenceReference.length > 300) {
+            showMessage(
+                "Enter a valid verification evidence reference (maximum 300 characters).",
+                "error"
+            );
+            return;
+        }
+
+        lskVerification = {
+            status,
+            method,
+            certificateYear,
+            evidenceReference
+        };
+    }
+
     if (!confirm(`Are you sure you want to ${decision} this ${type} application?`)) {
         return;
     }
@@ -302,7 +442,8 @@ async function reviewApplication(decision) {
         ? {
             lawyerId: id,
             decision,
-            rejectionReason
+            rejectionReason,
+            ...(lskVerification ? { lskVerification } : {})
         }
         : {
             firmId: id,
@@ -331,6 +472,7 @@ async function reviewApplication(decision) {
         $("rejectButton").disabled = false;
     }
 }
+
 
 // ========================================
 // USER MANAGEMENT

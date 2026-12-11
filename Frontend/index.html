@@ -1,976 +1,1140 @@
+﻿
 <!DOCTYPE html>
 <html lang="en">
-
   <head>
-
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="google-site-verification"
-      content="Mv2uCT-cTyqTdOYYGou6t7NA7uvozFULpt4CRPGCiHY" />
-    <meta
-      name="description"
-      content="HakiLink connects clients with lawyers and law firms while making legal information more accessible.">
-    <link rel="icon" type="image/png" href="assets/hakilink-logo.jpg">
-    <title>HakiLink | Legal Help, Connected</title>
 
+    <meta name="google-site-verification"
+      content="Mv2uCT-cTyqTdOYYGou6t7NA7uvozFULpt4CRPGCiHY">
+
+    <meta name="description"
+      content="HakiLink connects clients with lawyers and law firms in Kenya. Discover legal professionals, book consultations and access accessible legal information through our AI Legal Assistant.">
+
+    <meta name="theme-color" content="#0B2D52">
+
+    <title>HakiLink | Connecting You to Legal Support</title>
+
+    <link rel="icon" type="image/png" href="assets/law-icon.png">
     <link rel="stylesheet" href="styles/homepage.css">
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&display=swap"
+      rel="stylesheet">
   </head>
 
   <body>
 
-    <header class="navbar">
+    <!-- NAVIGATION -->
+    <header class="site-header" id="home">
+      <nav class="navbar container" aria-label="Main navigation">
 
-      <a href="#home" class="logo">
-
-        <span class="logo-icon">
+        <a href="#home" class="brand" aria-label="HakiLink home">
           <img src="assets/law-icon.png" alt="HakiLink logo">
-        </span>
+          <span>Haki<span class="brand-highlight">Link</span></span>
+        </a>
 
-        <span>
-          Haki<span>Link</span>
-        </span>
+        <button
+          class="menu-toggle"
+          id="menuToggle"
+          type="button"
+          aria-label="Open navigation menu"
+          aria-expanded="false"
+          aria-controls="navMenu">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
 
-      </a>
+        <div class="nav-menu" id="navMenu">
+          <a href="#home" class="nav-link active">Home</a>
+          <a href="#lawyers" class="nav-link">Find a Lawyer</a>
+          <a href="#how-it-works" class="nav-link">How It Works</a>
+          <a href="#resources" class="nav-link">Legal Resources</a>
 
-      <nav class="nav-links">
-
-        <a href="#home">Home</a>
-
-        <a href="#lawyers">Find a Lawyer</a>
-
-        <a href="#how-it-works">How It Works</a>
-
-        <a href="#resources">Legal Resources</a>
+          <div class="nav-actions">
+            <a href="pages/login.html" class="btn btn-outline btn-small">Log
+              In</a>
+            <a href="pages/register.html" class="btn btn-primary btn-small">Get
+              Started</a>
+          </div>
+        </div>
 
       </nav>
-
-      <div class="nav-actions">
-
-        <a href="pages/login.html" class="login-btn">
-          Login
-        </a>
-
-        <a href="pages/register.html" class="signup-btn">
-          Get Started
-        </a>
-
-      </div>
-
     </header>
 
     <main>
 
-      <section class="hero" id="home">
+      <!-- HERO SECTION -->
+      <section class="hero-section">
+        <div class="hero-overlay"></div>
 
-        <div class="hero-content">
+        <div class="container hero-container">
 
-          <div class="hero-badge">
-            Kenya's Digital Legal Platform
-          </div>
+          <div class="hero-content reveal">
 
-          <h1>
+            <span class="eyebrow hero-eyebrow">
+              <span class="eyebrow-line"></span>
+              LEGAL SUPPORT, MADE ACCESSIBLE
+            </span>
 
-            Legal Help,
+            <h1>
+              The Right Legal Support.
+              <span>One Connection Away.</span>
+            </h1>
 
-            <span>Connected.</span>
+            <p class="hero-description">
+              Finding legal assistance shouldn't be complicated.
+              HakiLink connects you with lawyers and law firms,
+              helps you arrange consultations, and gives you access
+              to understandable legal information.
+            </p>
 
-          </h1>
+            <div class="hero-buttons">
+              <a href="#lawyers" class="btn btn-primary btn-large">
+                Find a Lawyer
+                <span aria-hidden="true">&rarr;</span>
+              </a>
 
-          <p>
-
-            Connect with lawyers and law firms,
-            access legal information, and take the
-            next step in your legal journey — all
-            through one platform.
-
-          </p>
-
-          <div class="hero-buttons">
-
-            <a href="#lawyers" class="primary-btn">
-              Find a Lawyer →
-            </a>
-
-            <a href="#how-it-works" class="secondary-btn">
-              Explore HakiLink
-            </a>
-
-          </div>
-
-          <div class="hero-trust">
-
-            <div class="trust-item">
-
-              <strong>Lawyers</strong>
-
-              <span>
-                Connect with professionals
-              </span>
-
+              <a href="pages/register.html" class="btn btn-light btn-large">
+                Join HakiLink
+              </a>
             </div>
 
-            <div class="trust-item">
-
-              <strong>Law Firms</strong>
-
-              <span>
-                Discover legal practices
-              </span>
-
-            </div>
-
-            <div class="trust-item">
-
-              <strong>24/7</strong>
-
-              <span>
-                Legal information
-              </span>
-
+            <div class="hero-trust">
+              <div class="trust-icon">&#10003;</div>
+              <p>Discover legal professionals and access legal information in
+                one place.</p>
             </div>
 
           </div>
 
-        </div>
+          <div class="hero-visual reveal">
 
-        <!-- HERO VISUAL -->
+            <div class="hero-image-wrapper">
+              <img
+                src="assets/hero-lawyers.jpg"
+                alt="Legal professionals working together"
+                class="hero-image">
 
-        <div class="hero-visual">
+              <div class="hero-image-shade"></div>
+            </div>
 
-          <div class="hero-image-container">
-
-            <img
-              src="assets/hero-lawyers.jpg"
-              alt="Lawyers discussing a case"
-              class="hero-image">
-
-            <div class="hero-image-overlay"></div>
-
-            <div class="hero-image-caption">
-
-              <span class="caption-icon">
-                ✓
-              </span>
-
+            <div class="floating-card floating-card-top">
+              <div class="floating-card-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path
+                    d="M24 4L41 11V23C41 34 33 41 24 45C15 41 7 34 7 23V11L24 4Z"
+                    stroke="currentColor" stroke-width="2.5" />
+                  <path d="M16 24L22 30L33 18"
+                    stroke="#D9A928" stroke-width="3"
+                    stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
               <div>
-
-                <strong>
-                  Find the right legal support
-                </strong>
-
-                <small>
-                  Connect with professionals
-                </small>
-
+                <strong>Legal Connections</strong>
+                <span>Find legal professionals</span>
               </div>
-
             </div>
 
-          </div>
-
-          <!-- Floating card -->
-
-          <div class="floating-card floating-one">
-
-            <div class="floating-icon">
-              <img src="assets/law-icon.png" alt="HakiLink logo">
+            <div class="floating-card floating-card-bottom">
+              <div class="floating-card-icon gold-icon">&#10022;</div>
+              <div>
+                <strong>HakiLink AI</strong>
+                <span>Explore legal information</span>
+              </div>
             </div>
 
-            <div>
-
-              <strong>
-                Verified Professionals
-              </strong>
-
-              <small>
-                Explore legal expertise
-              </small>
-
-            </div>
-
-          </div>
-
-          <div class="floating-card floating-two">
-
-            <div class="floating-icon">
-              <img src="assets/AIassistant.jpg" alt="AI icon">
-            </div>
-
-            <div>
-
-              <strong>
-                Legal AI Assistant
-              </strong>
-
-              <small>
-                Ask a legal question
-              </small>
-
-            </div>
+            <div class="hero-decoration"></div>
 
           </div>
 
         </div>
 
+        <div class="hero-bottom-line"></div>
       </section>
 
-      <!-- =================================================
-             CONNECTION / VIDEO SECTION
-        ================================================== -->
+      <!-- INTRODUCTION / VALUE PROPOSITION -->
+      <section class="intro-section section-padding">
+        <div class="container">
 
-      <section class="connection-section">
+          <div class="section-heading centered reveal">
+            <span class="eyebrow">WELCOME TO HAKILINK</span>
 
-        <div class="connection-content">
-
-          <div class="section-label">
-            CONNECT WITH LEGAL PROFESSIONALS
-          </div>
-
-          <h2>
-
-            From a legal question
-
-            <span>
-              to a real connection.
-            </span>
-
-          </h2>
-
-          <p>
-
-            HakiLink brings clients, lawyers and
-            law firms together through a simple
-            digital experience.
-
-          </p>
-
-          <a href="#lawyers" class="outline-btn">
-
-            Explore Lawyers →
-
-          </a>
-
-        </div>
-
-        <div class="connection-media">
-
-          <!--
-                    If you have a video, place it here:
-
-                    assets/legal-connection.mp4
-                -->
-
-          <video
-            class="connection-video"
-            autoplay
-            muted
-            loop
-            playsinline
-            poster="assets/legal-consultation.jpg">
-
-            <source
-              src="assets/legal_connection.mp4"
-              type="video/mp4">
-
-            Your browser does not support video.
-
-          </video>
-
-          <div class="video-overlay">
-
-            <div class="play-badge">
-              ▶
-            </div>
-
-            <span>
-              Legal professionals.
-              Real connections.
-            </span>
-
-          </div>
-
-        </div>
-
-      </section>
-
-      <!-- =================================================
-             HOW IT WORKS
-        ================================================== -->
-
-      <section class="how-it-works" id="how-it-works">
-
-        <div class="section-heading">
-
-          <div class="section-label">
-            HOW HAKILINK WORKS
-          </div>
-
-          <h2>
-
-            Legal assistance made
-
-            <span>
-              simpler.
-            </span>
-
-          </h2>
-
-          <p>
-
-            Whether you need a lawyer,
-            legal information, or a law firm,
-            HakiLink helps you take the next step.
-
-          </p>
-
-        </div>
-
-        <div class="steps">
-
-          <div class="step-card">
-
-            <div class="step-number">
-              01
-            </div>
-
-            <div class="step-icon">
-              <img src="assets/find.png">
-            </div>
-
-            <h3>
-              Find
-            </h3>
+            <h2>
+              Bringing Legal Services
+              <span>Closer to You</span>
+            </h2>
 
             <p>
-
-              Search for lawyers and law firms
-              based on legal specialization,
-              location and other details.
-
+              HakiLink is a digital platform designed to make
+              discovering legal professionals, connecting with
+              law firms, and accessing legal information easier.
             </p>
-
           </div>
 
-          <div class="step-card">
+          <div class="feature-grid">
 
-            <div class="step-number">
-              02
-            </div>
-
-            <div class="step-icon">
-              <img src="assets/connect.png">
-            </div>
-
-            <h3>
-              Connect
-            </h3>
-
-            <p>
-
-              Explore professional profiles
-              and connect with legal professionals
-              who match your needs.
-
-            </p>
-
-          </div>
-
-          <div class="step-card">
-
-            <div class="step-number">
-              03
-            </div>
-
-            <div class="step-icon">
-              <img src="assets/help.png">
-            </div>
-
-            <h3>
-              Get Help
-            </h3>
-
-            <p>
-
-              Communicate with your lawyer
-              and access useful legal information.
-
-            </p>
-
-          </div>
-
-        </div>
-
-      </section>
-
-      <!-- =================================================
-             LAWYERS
-        ================================================== -->
-
-      <section class="lawyers-section" id="lawyers">
-
-        <div class="section-heading">
-
-          <div class="section-label">
-            LEGAL PROFESSIONALS
-          </div>
-
-          <h2>
-
-            Find the right
-
-            <span>
-              legal professional.
-            </span>
-
-          </h2>
-
-          <p>
-
-            Discover professionals by their
-            areas of legal practice.
-
-          </p>
-
-        </div>
-
-        <div class="lawyer-grid">
-
-          <!-- Lawyer 1 -->
-
-          <article class="lawyer-card">
-
-            <div class="lawyer-image">
-
-              <img
-                src="assets/lawyer-1.jpg"
-                alt="Lawyer profile">
-
-              <span class="verified-badge">
-                ✓ Verified
-              </span>
-
-            </div>
-
-            <div class="lawyer-info">
-
-              <div class="lawyer-location">
-                Nairobi, Kenya
+            <article class="feature-card reveal">
+              <div class="feature-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path d="M5 17L24 6L43 17H5Z"
+                    stroke="currentColor" stroke-width="2.5"
+                    stroke-linejoin="round" />
+                  <path d="M9 41H39M12 20V37M20 20V37M28 20V37M36 20V37"
+                    stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" />
+                  <path d="M7 41H41" stroke="#D9A928" stroke-width="3" />
+                </svg>
               </div>
-
-              <h3>
-                Legal Professional
-              </h3>
-
+              <h3>Find Legal Professionals</h3>
               <p>
-                Corporate & Commercial Law
+                Discover lawyers and law firms based on your
+                legal needs and areas of specialization.
               </p>
-
-              <div class="lawyer-footer">
-
-                <span>
-                  ⚖ Legal Professional
-                </span>
-
-                <a href="#">
-                  View →
-                </a>
-
-              </div>
-
-            </div>
-
-          </article>
-
-          <!-- Lawyer 2 -->
-
-          <article class="lawyer-card">
-
-            <div class="lawyer-image">
-
-              <img
-                src="assets/lawyer-2.jpg"
-                alt="Lawyer profile">
-
-              <span class="verified-badge">
-                ✓ Verified
-              </span>
-
-            </div>
-
-            <div class="lawyer-info">
-
-              <div class="lawyer-location">
-                Nairobi, Kenya
-              </div>
-
-              <h3>
-                Legal Professional
-              </h3>
-
-              <p>
-                Family & Civil Law
-              </p>
-
-              <div class="lawyer-footer">
-
-                <span>
-                  ⚖ Legal Professional
-                </span>
-
-                <a href="#">
-                  View →
-                </a>
-
-              </div>
-
-            </div>
-
-          </article>
-
-          <!-- Lawyer 3 -->
-
-          <article class="lawyer-card">
-
-            <div class="lawyer-image">
-
-              <img
-                src="assets/lawyer-3.jpg"
-                alt="Lawyer profile">
-
-              <span class="verified-badge">
-                ✓ Verified
-              </span>
-
-            </div>
-
-            <div class="lawyer-info">
-
-              <div class="lawyer-location">
-                Mombasa, Kenya
-              </div>
-
-              <h3>
-                Legal Professional
-              </h3>
-
-              <p>
-                Property & Real Estate Law
-              </p>
-
-              <div class="lawyer-footer">
-
-                <span>
-                  ⚖ Legal Professional
-                </span>
-
-                <a href="#">
-                  View →
-                </a>
-
-              </div>
-
-            </div>
-
-          </article>
-
-        </div>
-
-        <div class="center-button">
-
-          <a href="#" class="primary-btn">
-            Explore All Lawyers →
-          </a>
-
-        </div>
-
-      </section>
-
-      <!-- =================================================
-             LAW FIRM SECTION
-        ================================================== -->
-
-      <section class="law-firm-section">
-
-        <div class="law-firm-image">
-
-          <img
-            src="assets/law-firm.jpg"
-            alt="Modern law firm office">
-
-        </div>
-
-        <div class="law-firm-content">
-
-          <div class="section-label">
-            LAW FIRMS
-          </div>
-
-          <h2>
-
-            Discover legal expertise
-
-            <span>
-              in one place.
-            </span>
-
-          </h2>
-
-          <p>
-
-            Explore law firms, areas of specialization
-            and legal professionals through a centralized
-            digital platform.
-
-          </p>
-
-          <div class="firm-points">
-
-            <div>
-              <span>✓</span>
-              Explore law firms
-            </div>
-
-            <div>
-              <span>✓</span>
-              Discover areas of practice
-            </div>
-
-            <div>
-              <span>✓</span>
-              Connect with professionals
-            </div>
-
-          </div>
-
-          <a href="#" class="primary-btn">
-            Explore Law Firms →
-          </a>
-
-        </div>
-
-      </section>
-
-      <!-- =================================================
-             LEGAL AWARENESS
-        ================================================== -->
-
-      <section class="resources-section" id="resources">
-
-        <div class="section-heading">
-
-          <div class="section-label">
-            LEGAL AWARENESS
-          </div>
-
-          <h2>
-
-            Understand your rights.
-
-            <span>
-              Know your options.
-            </span>
-
-          </h2>
-
-          <p>
-
-            Access educational legal content
-            designed to make legal information
-            easier to understand.
-
-          </p>
-
-        </div>
-
-        <div class="resource-grid">
-
-          <article class="resource-card">
-
-            <div class="resource-image">
-
-              <img
-                src="assets/legal-consultation.jpg"
-                alt="Legal consultation">
-
-            </div>
-
-            <div class="resource-content">
-
-              <span>
-                LEGAL GUIDE
-              </span>
-
-              <h3>
-                Understanding your legal rights
-              </h3>
-
-              <a href="#">
-                Read More →
+              <a href="#lawyers" class="text-link">
+                Explore professionals <span>&rarr;</span>
               </a>
+            </article>
 
-            </div>
-
-          </article>
-
-          <article class="resource-card">
-
-            <div class="resource-content resource-text">
-
-              <span>
-                LEGAL AWARENESS
-              </span>
-
-              <h3>
-                Learn about common legal processes.
-              </h3>
-
+            <article class="feature-card reveal">
+              <div class="feature-icon">&#9635;</div>
+              <h3>Arrange Consultations</h3>
               <p>
-
-                Explore accessible information
-                about everyday legal issues.
-
+                Connect with legal professionals and arrange
+                consultations through the HakiLink platform.
               </p>
-
-              <a href="#">
-                Explore Resources →
+              <a href="pages/login.html" class="text-link">
+                Get started <span>&rarr;</span>
               </a>
+            </article>
 
-            </div>
+            <article class="feature-card reveal">
+              <div class="feature-icon">&#10022;</div>
+              <h3>Access Legal Information</h3>
+              <p>
+                Explore general legal information and get
+                assistance understanding Kenyan legal concepts.
+              </p>
+              <a href="#ai-assistant" class="text-link">
+                Discover HakiLink AI <span>&rarr;</span>
+              </a>
+            </article>
 
-          </article>
-
+          </div>
         </div>
-
       </section>
 
-      <!-- =================================================
-             AI ASSISTANT
-        ================================================== -->
+      <!-- CONNECTION SECTION -->
+      <section class="connection-section section-padding">
+        <div class="container connection-grid">
 
-      <section class="ai-section">
+          <div class="connection-media reveal">
+            <div class="video-frame">
+              <video
+                controls
+                preload="metadata"
+                poster="assets/legal-consultation.jpg"
+                aria-label="Introduction to connecting with legal professionals through HakiLink">
 
-        <div class="ai-content">
+                <source src="assets/legal_connection.mp4" type="video/mp4">
 
-          <div class="ai-icon">
-            ✦
+                Your browser does not support the video element.
+              </video>
+            </div>
+
+            <div class="media-caption">
+              <span class="caption-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path
+                    d="M24 3L42 11V25C42 35 33 42 24 46C15 42 6 35 6 25V11L24 3Z"
+                    stroke="currentColor" stroke-width="2.5" />
+                  <path d="M16 17V32M32 17V32M16 24H32"
+                    stroke="#D9A928" stroke-width="3"
+                    stroke-linecap="round" />
+                </svg>
+              </span>
+              <span>Making legal connections simpler.</span>
+            </div>
           </div>
 
-          <div class="section-label">
-            HAKILINK AI ASSISTANT
+          <div class="connection-content reveal">
+            <span class="eyebrow">A BETTER WAY TO CONNECT</span>
+
+            <h2>
+              Legal Support
+              <span>Without the Guesswork</span>
+            </h2>
+
+            <p>
+              Whether you're seeking legal guidance, looking for
+              a lawyer, or exploring legal services, HakiLink
+              provides a central place to begin your journey.
+            </p>
+
+            <ul class="check-list">
+              <li>
+                <span>&#10003;</span>
+                Discover lawyers and law firms.
+              </li>
+              <li>
+                <span>&#10003;</span>
+                Explore different legal specializations.
+              </li>
+              <li>
+                <span>&#10003;</span>
+                Arrange consultations and appointments.
+              </li>
+              <li>
+                <span>&#10003;</span>
+                Access general legal information.
+              </li>
+            </ul>
+
+            <a href="pages/register.html" class="btn btn-primary">
+              Get Started Today <span>&rarr;</span>
+            </a>
           </div>
 
-          <h2>
+        </div>
+      </section>
 
-            Have a legal question?
+      <!-- LEGAL SPECIALIZATIONS -->
+      <section class="specializations-section section-padding"
+        id="specializations">
+        <div class="container">
 
-            <span>
-              Start here.
+          <div class="section-heading reveal">
+            <span class="eyebrow">LEGAL AREAS</span>
+            <h2>Explore Areas of <span>Legal Practice</span></h2>
+            <p>
+              Different legal matters require different expertise.
+              Explore some of the areas in which legal professionals
+              may offer assistance.
+            </p>
+          </div>
+
+          <div class="specialization-grid">
+
+            <a href="pages/login.html" class="specialization-card reveal">
+              <div class="specialization-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <circle cx="17" cy="15" r="6" stroke="currentColor"
+                    stroke-width="2.5" />
+                  <circle cx="32" cy="17" r="5" stroke="#D9A928"
+                    stroke-width="2.5" />
+                  <path d="M5 39C5 31 10 26 17 26C24 26 29 31 29 39"
+                    stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" />
+                  <path d="M28 28C36 26 42 32 42 39" stroke="#D9A928"
+                    stroke-width="2.5" stroke-linecap="round" />
+                </svg>
+              </div>
+              <h3>Corporate Law</h3>
+              <p>Business structures, commercial matters and corporate
+                affairs.</p>
+              <span class="card-arrow">Explore &rarr;</span>
+            </a>
+
+            <a href="pages/login.html" class="specialization-card reveal">
+              <div class="specialization-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <circle cx="17" cy="15" r="6" stroke="currentColor"
+                    stroke-width="2.5" />
+                  <circle cx="32" cy="17" r="5" stroke="#D9A928"
+                    stroke-width="2.5" />
+                  <path d="M5 39C5 31 10 26 17 26C24 26 29 31 29 39"
+                    stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" />
+                  <path d="M28 28C36 26 42 32 42 39" stroke="#D9A928"
+                    stroke-width="2.5" stroke-linecap="round" />
+                </svg>
+              </div>
+              <h3>Family Law</h3>
+              <p>Family-related legal matters and dispute resolution.</p>
+              <span class="card-arrow">Explore &rarr;</span>
+            </a>
+
+            <a href="pages/login.html" class="specialization-card reveal">
+              <div class="specialization-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <circle cx="17" cy="15" r="6" stroke="currentColor"
+                    stroke-width="2.5" />
+                  <circle cx="32" cy="17" r="5" stroke="#D9A928"
+                    stroke-width="2.5" />
+                  <path d="M5 39C5 31 10 26 17 26C24 26 29 31 29 39"
+                    stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" />
+                  <path d="M28 28C36 26 42 32 42 39" stroke="#D9A928"
+                    stroke-width="2.5" stroke-linecap="round" />
+                </svg>
+              </div>
+              <h3>Criminal Law</h3>
+              <p>Legal representation and criminal justice matters.</p>
+              <span class="card-arrow">Explore &rarr;</span>
+            </a>
+
+            <a href="pages/login.html" class="specialization-card reveal">
+              <div class="specialization-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path
+                    d="M24 4L41 11V23C41 34 33 41 24 45C15 41 7 34 7 23V11L24 4Z"
+                    stroke="currentColor" stroke-width="2.5" />
+                  <path d="M24 14V27" stroke="#D9A928" stroke-width="3"
+                    stroke-linecap="round" />
+                  <circle cx="24" cy="34" r="1.8" fill="#D9A928" />
+                </svg>
+              </div>
+              <h3>Employment Law</h3>
+              <p>Workplace rights, employment agreements and disputes.</p>
+              <span class="card-arrow">Explore &rarr;</span>
+            </a>
+
+            <a href="pages/login.html" class="specialization-card reveal">
+              <div class="specialization-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <rect x="5" y="15" width="38" height="27" rx="4"
+                    stroke="currentColor" stroke-width="2.5" />
+                  <path d="M17 15V10C17 8 19 6 21 6H27C29 6 31 8 31 10V15"
+                    stroke="#D9A928" stroke-width="2.5" />
+                  <path d="M5 26H43M20 26V30H28V26" stroke="currentColor"
+                    stroke-width="2.5" stroke-linejoin="round" />
+                </svg>
+              </div>
+              <h3>Property Law</h3>
+              <p>Property ownership, transactions and land-related matters.</p>
+              <span class="card-arrow">Explore &rarr;</span>
+            </a>
+
+            <a href="pages/login.html" class="specialization-card reveal">
+              <div class="specialization-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path d="M5 23L24 7L43 23" stroke="currentColor"
+                    stroke-width="2.8" stroke-linecap="round"
+                    stroke-linejoin="round" />
+                  <path d="M10 21V41H38V21" stroke="currentColor"
+                    stroke-width="2.5" stroke-linejoin="round" />
+                  <path d="M20 41V29H28V41" stroke="#D9A928" stroke-width="2.5"
+                    stroke-linejoin="round" />
+                </svg>
+              </div>
+              <h3>Civil Litigation</h3>
+              <p>Civil disputes, claims and court-related proceedings.</p>
+              <span class="card-arrow">Explore &rarr;</span>
+            </a>
+            <div class="specialization-icon custom-icon">
+              <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <path d="M8 13H40M12 8H36M12 40H36" stroke="currentColor"
+                  stroke-width="2.5" stroke-linecap="round" />
+                <path d="M17 13V40M24 13V40M31 13V40" stroke="#D9A928"
+                  stroke-width="2.5" />
+                <path d="M7 44H41" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" />
+              </svg>
+            </div>
+
+          </div>
+
+          <div class="center-action">
+            <a href="pages/login.html" class="btn btn-outline">
+              Explore HakiLink <span>&rarr;</span>
+            </a>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- HOW IT WORKS -->
+      <section class="how-section section-padding" id="how-it-works">
+        <div class="container">
+
+          <div class="section-heading centered reveal">
+            <span class="eyebrow">SIMPLE AND ACCESSIBLE</span>
+            <h2>How <span>HakiLink Works</span></h2>
+            <p>
+              Start with a few simple steps and move closer
+              to the legal support you need.
+            </p>
+          </div>
+
+          <div class="steps-grid">
+
+            <article class="step-card reveal">
+              <div class="step-image">
+                <img src="assets/find.png"
+                  alt="Searching for a legal professional">
+                <span class="step-number">01</span>
+              </div>
+              <div class="step-content">
+                <h3>Create Your Account</h3>
+                <p>
+                  Register on HakiLink to access the platform
+                  and its available services.
+                </p>
+              </div>
+            </article>
+
+            <article class="step-card reveal">
+              <div class="step-image">
+                <img src="assets/connect.png"
+                  alt="A client connecting with a lawyer">
+                <span class="step-number">02</span>
+              </div>
+              <div class="step-content">
+                <h3>Find and Connect</h3>
+                <p>
+                  Explore legal professionals and identify
+                  someone whose expertise matches your needs.
+                </p>
+              </div>
+            </article>
+
+            <article class="step-card reveal">
+              <div class="step-image">
+                <img src="assets/help.png" alt="A legal consultation">
+                <span class="step-number">03</span>
+              </div>
+              <div class="step-content">
+                <h3>Arrange a Consultation</h3>
+                <p>
+                  Request consultations and manage your
+                  appointments through your account.
+                </p>
+              </div>
+            </article>
+
+          </div>
+
+          <div class="center-action">
+            <a href="pages/register.html" class="btn btn-primary">
+              Create Your Account <span>&rarr;</span>
+            </a>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- LAWYER DISCOVERY -->
+      <section class="lawyers-section section-padding" id="lawyers">
+        <div class="container">
+
+          <div class="section-heading centered reveal">
+            <span class="eyebrow">YOUR LEGAL CONNECTION STARTS HERE</span>
+            <h2>Discover Legal <span>Professionals</span></h2>
+            <p>
+              Explore the HakiLink platform to discover legal
+              professionals and find expertise relevant to your needs.
+            </p>
+          </div>
+
+          <div class="lawyer-preview-grid">
+
+            <article class="lawyer-preview-card reveal">
+              <div class="lawyer-image">
+                <img src="assets/lawyer-1.jpg" alt="Legal professional">
+                <span class="profile-label">Profile preview</span>
+              </div>
+              <div class="lawyer-card-content">
+                <span class="lawyer-category">Legal professional</span>
+                <h3>Explore Lawyer Profiles</h3>
+                <p>
+                  Discover professional profiles and learn
+                  about areas of legal expertise.
+                </p>
+                <a href="pages/login.html" class="text-link">
+                  Explore profiles <span>&rarr;</span>
+                </a>
+              </div>
+            </article>
+
+            <article class="lawyer-preview-card reveal">
+              <div class="lawyer-image">
+                <img src="assets/lawyer-2.jpg" alt="Legal consultation">
+                <span class="profile-label">Profile preview</span>
+              </div>
+              <div class="lawyer-card-content">
+                <span class="lawyer-category">Legal services</span>
+                <h3>Find Relevant Expertise</h3>
+                <p>
+                  Explore legal practice areas and identify
+                  professionals relevant to your matter.
+                </p>
+                <a href="pages/login.html" class="text-link">
+                  Find legal expertise <span>&rarr;</span>
+                </a>
+              </div>
+            </article>
+
+            <article class="lawyer-preview-card reveal">
+              <div class="lawyer-image">
+                <img src="assets/lawyer-3.jpg" alt="Lawyers working together">
+                <span class="profile-label">Profile preview</span>
+              </div>
+              <div class="lawyer-card-content">
+                <span class="lawyer-category">Consultations</span>
+                <h3>Connect and Consult</h3>
+                <p>
+                  Connect with legal professionals and
+                  manage consultation requests.
+                </p>
+                <a href="pages/login.html" class="text-link">
+                  Get connected <span>&rarr;</span>
+                </a>
+              </div>
+            </article>
+
+          </div>
+
+          <div class="center-action">
+            <a href="pages/login.html" class="btn btn-primary">
+              Find a Lawyer <span>&rarr;</span>
+            </a>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- LAW FIRMS -->
+      <section class="law-firms-section section-padding">
+        <div class="container law-firms-grid">
+
+          <div class="law-firms-image reveal">
+            <img src="assets/law-firm.jpg"
+              alt="Professional law firm environment">
+            <div class="image-accent"></div>
+          </div>
+
+          <div class="law-firms-content reveal">
+            <span class="eyebrow">FOR LEGAL PRACTICES</span>
+
+            <h2>
+              A Digital Space for
+              <span>Law Firms and Lawyers</span>
+            </h2>
+
+            <p>
+              HakiLink also provides a platform for legal
+              professionals and law firms to establish their
+              presence, connect with clients, and manage
+              professional relationships.
+            </p>
+
+            <div class="firm-benefits">
+              <div>
+                <span class="benefit-check">&#10003;</span>
+                <p>Build a professional online presence.</p>
+              </div>
+              <div>
+                <span class="benefit-check">&#10003;</span>
+                <p>Connect with potential clients.</p>
+              </div>
+              <div>
+                <span class="benefit-check">&#10003;</span>
+                <p>Explore lawyer and firm connections.</p>
+              </div>
+            </div>
+
+            <a href="pages/register.html" class="btn btn-primary">
+              Join as a Legal Professional <span>&rarr;</span>
+            </a>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- AI LEGAL ASSISTANT -->
+      <section class="ai-section section-padding" id="ai-assistant">
+        <div class="ai-background-decoration"></div>
+
+        <div class="container ai-grid">
+
+          <div class="ai-content reveal">
+            <span class="eyebrow ai-eyebrow">
+              <span class="ai-sparkle">&#10022;</span>
+              INTRODUCING HAKILINK AI
             </span>
 
-          </h2>
+            <h2>
+              Legal Information,
+              <span>Made Easier to Understand.</span>
+            </h2>
 
-          <p>
+            <p>
+              Have a question about Kenyan law? HakiLink's AI
+              Legal Assistant helps you explore legal concepts,
+              procedures, contracts, and general legal information
+              through a conversational experience.
+            </p>
 
-            Get general legal information and
-            guidance through the HakiLink AI
-            Assistant.
+            <ul class="ai-benefits">
+              <li><span>&#10003;</span> Ask questions in everyday language.</li>
+              <li><span>&#10003;</span> Explore general Kenyan legal
+                information.</li>
+              <li><span>&#10003;</span> Get a starting point for understanding
+                legal
+                issues.</li>
+            </ul>
 
+            <a href="pages/login.html" class="btn btn-gold btn-large">
+              Try HakiLink AI <span>&rarr;</span>
+            </a>
+
+            <p class="ai-disclaimer">
+              HakiLink AI provides general legal information,
+              not professional legal advice. For advice on your
+              specific circumstances, consult a qualified advocate.
+            </p>
+          </div>
+
+          <div class="ai-visual reveal">
+
+            <div class="ai-window">
+              <div class="ai-window-header">
+                <div class="ai-window-brand">
+                  <div class="ai-window-icon">&#10022;</div>
+                  <div>
+                    <strong>HakiLink AI</strong>
+                    <span>Legal information assistant</span>
+                  </div>
+                </div>
+                <span class="ai-online-dot"
+                  aria-label="Assistant preview"></span>
+              </div>
+
+              <div class="ai-window-body">
+
+                <div class="ai-preview-message ai-preview-assistant">
+                  <span class="ai-message-label">HAKILINK AI</span>
+                  <p>
+                    Hello! I can help you understand general
+                    legal concepts and procedures in Kenya.
+                    What would you like to know?
+                  </p>
+                </div>
+
+                <div class="ai-preview-message ai-preview-user">
+                  <p>What is a contract?</p>
+                </div>
+
+                <div class="ai-preview-message ai-preview-assistant">
+                  <span class="ai-message-label">HAKILINK AI</span>
+                  <p>
+                    A contract is an agreement between
+                    parties that creates legally enforceable
+                    obligations. Its requirements depend on
+                    the applicable law and circumstances.
+                  </p>
+                </div>
+
+              </div>
+
+              <div class="ai-window-input">
+                <span>Ask a legal question...</span>
+                <span class="ai-send-icon">&#8593;</span>
+              </div>
+            </div>
+
+            <div class="ai-floating-note">
+              <span>&#10022;</span>
+              <div>
+                <strong>Explore with confidence</strong>
+                <small>Start with accessible legal information</small>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- TRUST AND VERIFICATION -->
+      <section class="trust-section section-padding">
+        <div class="container">
+
+          <div class="section-heading centered reveal">
+            <span class="eyebrow">TRUST AND TRANSPARENCY</span>
+            <h2>Making Legal Connections <span>More Informed</span></h2>
+            <p>
+              HakiLink supports a more informed connection
+              between clients and legal professionals.
+            </p>
+          </div>
+
+          <div class="trust-grid">
+
+            <article class="trust-card reveal">
+              <div class="trust-icon-large">&#10003;</div>
+              <h3>Verification Process</h3>
+              <p>
+                HakiLink provides an administrative verification
+                process for lawyer and law firm profiles.
+              </p>
+            </article>
+
+            <article class="trust-card reveal">
+              <div class="trust-icon-large">&#9733;</div>
+              <h3>Professional Profiles</h3>
+              <p>
+                Explore available profile information, legal
+                specializations and professional details.
+              </p>
+            </article>
+
+            <article class="trust-card reveal">
+              <div class="trust-icon-large">&#9635;</div>
+              <h3>Consultation Management</h3>
+              <p>
+                Manage consultation requests and appointments
+                through the platform.
+              </p>
+            </article>
+
+          </div>
+
+          <p class="trust-note">
+            Verification information displayed on HakiLink is
+            subject to the platform's verification process. Users
+            should independently confirm professional credentials
+            where necessary.
           </p>
 
-          <button class="ai-button">
-
-            Ask the AI Assistant →
-
-          </button>
-
         </div>
-
-        <div class="ai-decoration">
-
-          <div class="ai-message">
-
-            <span>
-              AI
-            </span>
-
-            <p>
-              "How can I learn more about
-              my legal rights?"
-            </p>
-
-          </div>
-
-          <div class="ai-message second-message">
-
-            <span class="logo-icon">
-              <img src="assets/law-icon.png" alt="HakiLink logo">
-            </span>
-
-            <p>
-              HakiLink can help you find
-              relevant legal information.
-            </p>
-
-          </div>
-
-        </div>
-
       </section>
 
-      <!-- =================================================
-             FINAL CTA
-        ================================================== -->
+      <!-- SAMPLE TESTIMONIALS -->
+      <section class="testimonials-section section-padding" id="testimonials">
+        <div class="container">
 
-      <section class="cta">
-
-        <div class="cta-content">
-
-          <div class="section-label">
-            START YOUR JOURNEY
+          <div class="section-heading centered reveal">
+            <span class="eyebrow">USER EXPERIENCE</span>
+            <h2>Designed Around <span>Your Legal Journey</span></h2>
+            <p>
+              These sample feedback statements illustrate the
+              kind of experiences HakiLink aims to deliver.
+              They are demonstration content, not verified user reviews.
+            </p>
           </div>
 
+          <div class="testimonial-grid">
+
+            <article class="testimonial-card reveal">
+              <div class="quote-mark">&ldquo;</div>
+              <p>
+                The idea of finding legal professionals and
+                accessing legal information from one platform
+                makes the process feel more straightforward.
+              </p>
+              <div class="testimonial-author">
+                <div class="testimonial-avatar">L</div>
+                <div>
+                  <strong>Wilson Kimani</strong>
+                  <span>HakiLink Lawyer</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="testimonial-card reveal">
+              <div class="quote-mark">&ldquo;</div>
+              <p>
+                Having a dedicated platform for professional
+                profiles and client connections is a useful
+                approach to improving access to legal services.
+              </p>
+              <div class="testimonial-author">
+                <div class="testimonial-avatar">L</div>
+                <div>
+                  <strong>Michael Muchiri</strong>
+                  <span>HakiLink Lawyer</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="testimonial-card reveal">
+              <div class="quote-mark">&ldquo;</div>
+              <p>
+                The AI Legal Assistant offers an approachable
+                way to begin exploring general legal questions
+                and concepts.
+              </p>
+              <div class="testimonial-author">
+                <div class="testimonial-avatar">C</div>
+                <div>
+                  <strong>Esther Mundia</strong>
+                  <span>HakiLink Client</span>
+                </div>
+              </div>
+            </article>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- LEGAL RESOURCES -->
+      <section class="resources-section section-padding" id="resources">
+        <div class="container resources-grid">
+
+          <div class="resources-content reveal">
+            <span class="eyebrow">STAY INFORMED</span>
+
+            <h2>
+              Explore Legal
+              <span>Resources</span>
+            </h2>
+
+            <p>
+              Understanding the law starts with access to
+              reliable information. Explore useful legal
+              resources and official information sources.
+            </p>
+
+            <a
+              href="https://kenyalaw.org/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary">
+              Visit Kenya Law <span>&#8599;</span>
+            </a>
+          </div>
+
+          <div class="resource-links reveal">
+
+            <a
+              href="https://kenyalaw.org/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="resource-link">
+              <div class="resource-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path
+                    d="M24 14C18 8 10 8 5 11V38C12 35 19 36 24 41C29 36 36 35 43 38V11C38 8 30 8 24 14Z"
+                    stroke="currentColor" stroke-width="2.5"
+                    stroke-linejoin="round" />
+                  <path
+                    d="M24 14V41M10 18C14 17 18 18 20 20M28 20C32 18 36 17 39 18"
+                    stroke="#D9A928" stroke-width="2.5"
+                    stroke-linecap="round" />
+                </svg>
+              </div>
+              <div>
+                <strong>Kenya Law</strong>
+                <span>Legislation, case law and legal resources</span>
+              </div>
+              <span class="resource-arrow">&#8599;</span>
+            </a>
+
+            <a
+              href="https://www.lsk.or.ke/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="resource-link">
+              <div class="resource-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path
+                    d="M24 5L40 12V24C40 34 32 41 24 44C16 41 8 34 8 24V12L24 5Z"
+                    stroke="currentColor" stroke-width="2.5" />
+                  <path d="M17 24L22 29L32 18"
+                    stroke="#D9A928" stroke-width="2.8"
+                    stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+              <div>
+                <strong>Law Society of Kenya</strong>
+                <span>Information about the legal profession</span>
+              </div>
+              <span class="resource-arrow">&#8599;</span>
+            </a>
+
+            <a
+              href="https://judiciary.go.ke/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="resource-link">
+              <div class="resource-icon custom-icon">
+                <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path d="M5 17L24 6L43 17H5Z" stroke="currentColor"
+                    stroke-width="2.5" stroke-linejoin="round" />
+                  <path d="M10 21V37M19 21V37M29 21V37M38 21V37M6 41H42"
+                    stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" />
+                  <path d="M5 17H43" stroke="#D9A928" stroke-width="3" />
+                </svg>
+              </div>
+              <div>
+                <strong>The Judiciary of Kenya</strong>
+                <span>Judicial services and public information</span>
+              </div>
+              <span class="resource-arrow">&#8599;</span>
+            </a>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="faq-section section-padding" id="faq">
+        <div class="container">
+
+          <div class="section-heading centered reveal">
+            <span class="eyebrow">NEED TO KNOW MORE?</span>
+            <h2>Frequently Asked <span>Questions</span></h2>
+            <p>Some helpful information about using HakiLink.</p>
+          </div>
+
+          <div class="faq-list">
+
+            <details class="faq-item reveal">
+              <summary>What is HakiLink?</summary>
+              <p>
+                HakiLink is a digital platform that connects
+                clients with lawyers and law firms while
+                providing access to general legal information.
+              </p>
+            </details>
+
+            <details class="faq-item reveal">
+              <summary>How can I find a lawyer?</summary>
+              <p>
+                Create a client account, access the platform,
+                and explore available lawyer profiles using
+                the available search and discovery features.
+              </p>
+            </details>
+
+            <details class="faq-item reveal">
+              <summary>Can I arrange a consultation through HakiLink?</summary>
+              <p>
+                Yes. Registered clients can access consultation
+                and appointment features and interact with
+                available legal professionals.
+              </p>
+            </details>
+
+            <details class="faq-item reveal">
+              <summary>What does the HakiLink AI Assistant do?</summary>
+              <p>
+                It helps users explore general legal information,
+                understand legal concepts and learn about
+                Kenyan legal procedures. It does not replace
+                advice from a qualified advocate.
+              </p>
+            </details>
+
+            <details class="faq-item reveal">
+              <summary>Can lawyers and law firms join HakiLink?</summary>
+              <p>
+                Yes. Lawyers and law firms can register for
+                accounts and access the platform's professional
+                features, subject to applicable verification
+                requirements.
+              </p>
+            </details>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- FINAL CALL TO ACTION -->
+      <section class="cta-section">
+        <div class="container cta-content reveal">
+
+          <span class="eyebrow cta-eyebrow">YOUR NEXT STEP STARTS HERE</span>
+
           <h2>
-
-            Legal help starts
-
-            <span>
-              with a connection.
-            </span>
-
+            Better Legal Connections
+            <span>Begin with HakiLink.</span>
           </h2>
 
           <p>
-
-            Find legal professionals, explore
-            legal information and take your next
-            step with HakiLink.
-
+            Join HakiLink and take a more informed step towards
+            discovering legal professionals and accessing
+            legal information.
           </p>
 
           <div class="cta-buttons">
-
-            <a href="pages/register.html" class="primary-btn">
-              Get Started →
+            <a href="pages/register.html" class="btn btn-gold btn-large">
+              Create an Account <span>&rarr;</span>
             </a>
 
-            <a href="#" class="cta-link">
-              Learn More
+            <a href="pages/login.html" class="btn btn-light btn-large">
+              Log In
             </a>
-
           </div>
 
         </div>
-
       </section>
 
     </main>
 
-    <!-- =====================================================
-         FOOTER
-    ====================================================== -->
+    <!-- FOOTER -->
+    <footer class="site-footer">
+      <div class="container">
 
-    <footer>
+        <div class="footer-main">
 
-      <div class="footer-main">
+          <div class="footer-brand">
+            <a href="#home" class="brand footer-logo">
+              <img src="assets/law-icon.png" alt="HakiLink logo">
+              <span>Haki<span class="brand-highlight">Link</span></span>
+            </a>
 
-        <div class="footer-brand">
+            <p>
+              Connecting people with legal professionals
+              and making legal information more accessible.
+            </p>
 
-          <div class="footer-logo">
-
-            <span>⚖</span>
-            HakiLink
-
+            <div class="footer-social">
+              <a href="https://www.linkedin.com/" target="_blank"
+                rel="noopener noreferrer" aria-label="LinkedIn">in</a>
+            </div>
           </div>
 
+          <div class="footer-column">
+            <h3>Explore</h3>
+            <a href="#home">Home</a>
+            <a href="#lawyers">Find a Lawyer</a>
+            <a href="#how-it-works">How It Works</a>
+            <a href="#resources">Legal Resources</a>
+          </div>
+
+          <div class="footer-column">
+            <h3>Platform</h3>
+            <a href="pages/login.html">Client Login</a>
+            <a href="pages/register.html">Create Account</a>
+            <a href="pages/login.html">Lawyer Access</a>
+            <a href="pages/login.html">Law Firm Access</a>
+          </div>
+
+          <div class="footer-column">
+            <h3>Discover</h3>
+            <a href="#specializations">Legal Areas</a>
+            <a href="#ai-assistant">HakiLink AI</a>
+            <a href="#testimonials">User Experience</a>
+            <a href="#faq">FAQs</a>
+          </div>
+
+        </div>
+
+        <div class="footer-bottom">
           <p>
-
-            Connecting people with
-            legal professionals.
-
+            &copy; <span id="currentYear"></span> HakiLink.
+            All rights reserved.
           </p>
 
-        </div>
-
-        <div class="footer-column">
-
-          <h4>
-            Platform
-          </h4>
-
-          <a href="#">
-            Find a Lawyer
-          </a>
-
-          <a href="#">
-            Law Firms
-          </a>
-
-          <a href="#">
-            Legal AI
-          </a>
-
-        </div>
-
-        <div class="footer-column">
-
-          <h4>
-            Resources
-          </h4>
-
-          <a href="#">
-            Legal Awareness
-          </a>
-
-          <a href="#">
-            Legal Guides
-          </a>
-
-          <a href="#">
-            FAQs
-          </a>
-
-        </div>
-
-        <div class="footer-column">
-
-          <h4>
-            HakiLink
-          </h4>
-
-          <a href="#">
-            About Us
-          </a>
-
-          <a href="#">
-            Contact
-          </a>
-
-          <a href="#">
-            Privacy
-          </a>
-
+          <p class="footer-disclaimer">
+            HakiLink AI provides general legal information and
+            does not constitute professional legal advice.
+          </p>
         </div>
 
       </div>
-
-      <div class="footer-bottom">
-
-        <span>
-          © 2026 HakiLink. All rights reserved.
-        </span>
-
-        <span>
-          Connecting People With Justice
-        </span>
-
-      </div>
-
     </footer>
 
     <script src="js/app.js"></script>
 
   </body>
-
 </html>

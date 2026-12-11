@@ -127,7 +127,11 @@ a {
     bottom: -180px;
 
 }
-
+.login-visual img{
+    width: 20px;
+    z-index: 2;
+    height: auto;
+}
 
 .login-visual::after {
 

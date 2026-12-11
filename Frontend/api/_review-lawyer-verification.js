@@ -10,7 +10,10 @@ module.exports = async function handler(req, res) {
     }
 
     try {
-        // 1. Authenticate administrator
+        // ========================================
+        // 1. AUTHENTICATE ADMINISTRATOR
+        // ========================================
+
         const authorization = req.headers.authorization || "";
 
         if (!authorization.startsWith("Bearer ")) {
@@ -32,11 +35,15 @@ module.exports = async function handler(req, res) {
 
         const adminId = decodedToken.uid;
 
-        // 2. Validate request
+        // ========================================
+        // 2. VALIDATE REQUEST
+        // ========================================
+
         const {
             lawyerId,
             decision,
-            rejectionReason
+            rejectionReason,
+            lskVerification
         } = req.body || {};
 
         if (
@@ -69,7 +76,89 @@ module.exports = async function handler(req, res) {
             });
         }
 
-        // 3. References
+        // ========================================
+        // 3. VALIDATE LSK VERIFICATION
+        // ========================================
+
+        const currentYear = new Date().getFullYear();
+
+        const allowedLSKMethods = [
+            "lsk_search",
+            "jams_certificate",
+            "both",
+            "direct_lsk_confirmation"
+        ];
+
+        let lskVerificationRecord = null;
+
+        if (decision === "approve") {
+            if (
+                !lskVerification ||
+                typeof lskVerification !== "object" ||
+                Array.isArray(lskVerification)
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "LSK verification evidence is required before approval."
+                });
+            }
+
+            const status = lskVerification.status;
+            const method = lskVerification.method;
+
+            const certificateYear =
+                Number(lskVerification.certificateYear);
+
+            const evidenceReference =
+                typeof lskVerification.evidenceReference === "string"
+                    ? lskVerification.evidenceReference.trim()
+                    : "";
+
+            if (status !== "active") {
+                return res.status(400).json({
+                    success: false,
+                    message: "Only advocates with Active LSK status can be approved."
+                });
+            }
+
+            if (!allowedLSKMethods.includes(method)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid LSK verification method."
+                });
+            }
+
+            if (certificateYear !== currentYear) {
+                return res.status(400).json({
+                    success: false,
+                    message: `A valid ${currentYear} practising certificate is required.`
+                });
+            }
+
+            if (
+                !evidenceReference ||
+                evidenceReference.length > 300
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Valid LSK verification evidence is required."
+                });
+            }
+
+            lskVerificationRecord = {
+                status: "active",
+                method,
+                certificateYear,
+                evidenceReference,
+                checkedAt: admin.firestore.FieldValue.serverTimestamp(),
+                checkedBy: adminId
+            };
+        }
+
+        // ========================================
+        // 4. FIRESTORE REFERENCES
+        // ========================================
+
         const verificationRef = db
             .collection("lawyerVerifications")
             .doc(lawyerId);
@@ -92,7 +181,10 @@ module.exports = async function handler(req, res) {
         const serverTimestamp =
             admin.firestore.FieldValue.serverTimestamp();
 
-        // 4. Perform all changes atomically
+        // ========================================
+        // 5. ATOMIC FIRESTORE TRANSACTION
+        // ========================================
+
         await db.runTransaction(async transaction => {
             const verificationSnapshot =
                 await transaction.get(verificationRef);
@@ -100,7 +192,6 @@ module.exports = async function handler(req, res) {
             const userSnapshot =
                 await transaction.get(userRef);
 
-            // Read existing public profile before any writes.
             const publicLawyerSnapshot =
                 await transaction.get(publicLawyerRef);
 
@@ -126,6 +217,28 @@ module.exports = async function handler(req, res) {
                 throw new Error("APPLICATION_NOT_PENDING");
             }
 
+            // ========================================
+            // 6. VALIDATE LAWYER CREDENTIALS
+            // ========================================
+
+            if (
+                decision === "approve" &&
+                (
+                    typeof verification.fullName !== "string" ||
+                    !verification.fullName.trim() ||
+                    typeof verification.barNumber !== "string" ||
+                    !verification.barNumber.trim() ||
+                    typeof verification.practisingCertificateNumber !== "string" ||
+                    !verification.practisingCertificateNumber.trim()
+                )
+            ) {
+                throw new Error("LAWYER_CREDENTIALS_MISSING");
+            }
+
+            // ========================================
+            // 7. VALIDATE REQUIRED DOCUMENTS
+            // ========================================
+
             const documents = Array.isArray(verification.documents)
                 ? verification.documents
                 : [];
@@ -145,107 +258,212 @@ module.exports = async function handler(req, res) {
                 throw new Error("REQUIRED_DOCUMENTS_MISSING");
             }
 
-            // Update verification application.
+            // ========================================
+            // 8. UPDATE VERIFICATION APPLICATION
+            // ========================================
+
             transaction.update(verificationRef, {
                 status: newStatus,
                 reviewedAt: serverTimestamp,
                 reviewedBy: adminId,
+
                 rejectionReason:
                     decision === "reject" ? cleanReason : null,
+
+                lskVerification:
+                    decision === "approve"
+                        ? lskVerificationRecord
+                        : null,
+
                 updatedAt: serverTimestamp
             });
 
-            // Update private lawyer profile.
+            // ========================================
+            // 9. UPDATE PRIVATE LAWYER PROFILE
+            // ========================================
+
             transaction.update(userRef, {
                 verificationStatus: newStatus,
+
                 isVerified: decision === "approve",
+
                 verifiedAt:
-                    decision === "approve" ? serverTimestamp : null,
+                    decision === "approve"
+                        ? serverTimestamp
+                        : null,
+
+                lskVerified: decision === "approve",
+
+                lskVerifiedYear:
+                    decision === "approve"
+                        ? currentYear
+                        : null,
+
+                lskVerifiedAt:
+                    decision === "approve"
+                        ? serverTimestamp
+                        : null,
+
                 verificationRejectionReason:
-                    decision === "reject" ? cleanReason : null,
+                    decision === "reject"
+                        ? cleanReason
+                        : null,
+
                 verificationReviewedAt: serverTimestamp,
                 verificationReviewedBy: adminId
             });
 
+            // ========================================
+            // 10. PUBLISH OR REMOVE PUBLIC LAWYER
+            // ========================================
+
             if (decision === "approve") {
-                // Publish only approved, non-sensitive profile fields.
-                // Preserve existing genuine rating totals if re-publishing.
                 const existingPublicProfile =
                     publicLawyerSnapshot.exists
                         ? publicLawyerSnapshot.data()
                         : {};
 
+                const ratingSum =
+                    Number(existingPublicProfile.ratingSum) || 0;
+
+                const ratingCount =
+                    Number(existingPublicProfile.ratingCount) || 0;
+
+                const ratingAverage =
+                    ratingCount > 0
+                        ? ratingSum / ratingCount
+                        : 0;
+
                 transaction.set(publicLawyerRef, {
                     uid: lawyerId,
-                    fullName: userData.fullName || "HakiLink Lawyer",
-                    practiceArea: userData.practiceArea || "",
+
+                    fullName:
+                        verification.fullName.trim(),
+
+                    practiceArea:
+                        verification.practiceArea ||
+                        userData.practiceArea ||
+                        "",
+
+                    yearsOfExperience:
+                        Number(verification.yearsOfExperience) || 0,
+
                     isVerified: true,
                     verificationStatus: "verified",
 
-                    ratingSum:
-                        Number(existingPublicProfile.ratingSum) || 0,
+                    lskVerified: true,
+                    practisingCertificateYear: currentYear,
 
-                    ratingCount:
-                        Number(existingPublicProfile.ratingCount) || 0,
-
-                    ratingAverage:
-                        Number(existingPublicProfile.ratingAverage) || 0,
+                    ratingSum,
+                    ratingCount,
+                    ratingAverage,
 
                     publishedAt:
-                        existingPublicProfile.publishedAt || serverTimestamp,
+                        existingPublicProfile.publishedAt ||
+                        serverTimestamp,
 
                     updatedAt: serverTimestamp
-                });
+                }, { merge: true });
+
             } else {
                 // Rejected lawyers must not remain publicly searchable.
                 transaction.delete(publicLawyerRef);
             }
 
-            // Preserve administrator audit logging.
+            // ========================================
+            // 11. ADMINISTRATOR AUDIT LOG
+            // ========================================
+
             transaction.create(logRef, {
                 lawyerId,
                 adminId,
                 decision,
+
                 previousStatus: "pending",
                 newStatus,
+
                 rejectionReason:
-                    decision === "reject" ? cleanReason : null,
+                    decision === "reject"
+                        ? cleanReason
+                        : null,
+
+                lskVerification:
+                    decision === "approve"
+                        ? {
+                            status: lskVerificationRecord.status,
+                            method: lskVerificationRecord.method,
+                            certificateYear:
+                                lskVerificationRecord.certificateYear,
+                            evidenceReference:
+                                lskVerificationRecord.evidenceReference,
+                            checkedBy: adminId
+                        }
+                        : null,
+
                 createdAt: serverTimestamp
             });
         });
 
+        // ========================================
+        // 12. SUCCESS RESPONSE
+        // ========================================
+
         return res.status(200).json({
             success: true,
+
             message:
                 decision === "approve"
                     ? "Lawyer verified and published successfully."
                     : "Lawyer verification rejected and public profile removed.",
+
             lawyerId,
-            status: newStatus
+            status: newStatus,
+
+            lskVerified: decision === "approve",
+
+            practisingCertificateYear:
+                decision === "approve"
+                    ? currentYear
+                    : null
         });
 
     } catch (error) {
+
+        // ========================================
+        // 13. ERROR HANDLING
+        // ========================================
+
         const messages = {
             VERIFICATION_NOT_FOUND: [
                 404,
                 "Verification application not found."
             ],
+
             LAWYER_NOT_FOUND: [
                 404,
                 "Lawyer account not found."
             ],
+
             INVALID_LAWYER_RECORD: [
                 400,
                 "Invalid lawyer verification record."
             ],
+
             APPLICATION_NOT_PENDING: [
                 409,
                 "Only pending applications can be reviewed."
             ],
+
+            LAWYER_CREDENTIALS_MISSING: [
+                400,
+                "Lawyer's full name, Bar Number and practising certificate number are required."
+            ],
+
             DOCUMENTS_MISSING: [
                 400,
                 "The application has no registered supporting documents."
             ],
+
             REQUIRED_DOCUMENTS_MISSING: [
                 400,
                 "Required verification documents are missing."
@@ -261,7 +479,10 @@ module.exports = async function handler(req, res) {
             });
         }
 
-        console.error("Lawyer verification review error:", error);
+        console.error(
+            "Lawyer verification review error:",
+            error
+        );
 
         return res.status(500).json({
             success: false,

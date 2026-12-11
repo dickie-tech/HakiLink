@@ -1904,7 +1904,7 @@ if (consultationForm) {
             } finally {
                 submitConsultationRequest.disabled = false;
                 submitConsultationRequest.textContent =
-                    "Submit Request â†’";
+                    "Submit Request →";
             }
         }
     );
@@ -3364,6 +3364,7 @@ function renderAiMarkdown(container, markdown) {
 
     flushParagraph();
 }
+
 
 
 
